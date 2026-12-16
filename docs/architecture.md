@@ -4,7 +4,7 @@ BLENDRA is an independent native Android 3D editor (not a Blender port).
 
 ## Android app (`app/`)
 
-Single Gradle module, package `com.blendra.editor`, split into packages that
+Single Gradle module, package `com.blendra.app`, split into packages that
 map one-to-one to the planned components. Packages marked *placeholder* hold
 only a `package-info.kt`; nothing there is implemented.
 

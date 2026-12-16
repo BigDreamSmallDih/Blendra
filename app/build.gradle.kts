@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.blendra.editor"
+    namespace = "com.blendra.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.blendra.editor"
+        applicationId = "com.blendra.app"
         // Filament requires API 21+; API 26 keeps adaptive icons simple and
         // still covers the vast majority of low-resource devices.
         minSdk = 26

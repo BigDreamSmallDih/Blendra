@@ -1,0 +1,212 @@
+package com.blendra.app.viewport
+
+import android.view.SurfaceView
+import com.blendra.app.camera.CameraController
+import com.blendra.app.camera.ScreenProjection
+import com.blendra.app.gizmo.EditorTool
+import com.blendra.app.gizmo.GizmoController
+import com.blendra.app.material.MaterialBinaries
+import com.blendra.app.material.MaterialLibrary
+import com.blendra.app.objects.ObjectManager
+import com.blendra.app.objects.SpawnPlacement
+import com.blendra.app.picking.ObjectPicker
+import com.blendra.app.render.EditorLighting
+import com.blendra.app.render.GroundGrid
+import com.blendra.app.render.RenderEngine
+import com.blendra.app.render.SelectionHighlight
+import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.SceneListener
+import com.blendra.app.scene.SceneManager
+import com.blendra.app.scene.SceneObject
+import com.blendra.app.transform.Transform
+import com.blendra.app.transform.Vec3
+
+/**
+ * Composition root of the 3D viewport: creates the render engine and every
+ * system that lives in it, wires them together, and tears them down in the
+ * right order. UI code talks to this class only.
+ */
+class ViewportSession(binaries: MaterialBinaries) {
+
+    private val renderEngine = RenderEngine()
+    private val materials = MaterialLibrary(renderEngine.engine, binaries)
+    private val sceneManager = SceneManager()
+    private val lighting = EditorLighting(renderEngine.engine, renderEngine.scene)
+    private val grid = GroundGrid(renderEngine.engine, renderEngine.scene, materials.unlit)
+    private val objects = ObjectManager(renderEngine.engine, renderEngine.scene, materials, sceneManager)
+    private val highlight = SelectionHighlight(
+        renderEngine.engine, renderEngine.scene, materials.unlit, sceneManager, objects,
+    )
+    private val cameraController = CameraController(renderEngine.camera)
+    private val picker = ObjectPicker(renderEngine.view, sceneManager)
+
+    private var density = 1f
+    private val gizmo = GizmoController(sceneManager, projection = ::projection, density = { density })
+
+    private var sceneListener: SceneListener? = null
+    private var onViewChanged: ((ViewInfo) -> Unit)? = null
+    private var lastViewInfo: ViewInfo? = null
+    private var destroyed = false
+
+    private val touchCallbacks = object : ViewportTouchHandler.Callbacks {
+        override fun onOrbit(dxPx: Float, dyPx: Float) = cameraController.orbitBy(dxPx, dyPx)
+        override fun onZoom(scaleFactor: Float) = cameraController.zoomBy(scaleFactor)
+        override fun onPan(dxPx: Float, dyPx: Float) =
+            cameraController.panBy(dxPx, dyPx, renderEngine.viewportHeight.toFloat())
+        override fun onTap(xPx: Float, yPx: Float) = picker.pickAt(xPx.toInt(), yPx.toInt())
+        override fun onGizmoDown(xPx: Float, yPx: Float) = gizmo.onDown(xPx, yPx)
+        override fun onGizmoDrag(dxPx: Float, dyPx: Float) = gizmo.onDrag(dxPx, dyPx)
+        override fun onGizmoUp() = gizmo.onUp()
+    }
+
+    init {
+        // The default cube rests on the grid (its bottom face at y = 0).
+        objects.create(ObjectKind.CUBE, Transform(position = SpawnPlacement.positionFor(0)))
+        renderEngine.onFrame = { dt ->
+            cameraController.update(dt)
+            publishView()
+        }
+    }
+
+    private fun projection(): ScreenProjection? {
+        val w = renderEngine.viewportWidth
+        val h = renderEngine.viewportHeight
+        return if (w > 0 && h > 0) ScreenProjection.of(cameraController.state, w.toFloat(), h.toFloat()) else null
+    }
+
+    // ---- observation -------------------------------------------------------------------------
+
+    /** Reports scene content changes (and the current content right away). Pass null to stop. */
+    fun setOnSceneChanged(callback: ((SceneSnapshot) -> Unit)?) {
+        sceneListener?.let { sceneManager.removeListener(it) }
+        sceneListener = null
+        if (callback == null) return
+        val listener = object : SceneListener {
+            private fun push() = callback(snapshot())
+            override fun onObjectAdded(obj: SceneObject) = push()
+            override fun onObjectRemoved(obj: SceneObject) = push()
+            override fun onTransformChanged(obj: SceneObject) = push()
+            override fun onObjectRenamed(obj: SceneObject) = push()
+            override fun onVisibilityChanged(obj: SceneObject) = push()
+            override fun onSelectionChanged(previousId: Int?, currentId: Int?) = push()
+        }
+        sceneListener = listener
+        sceneManager.addListener(listener)
+        callback(snapshot())
+    }
+
+    /** Reports camera axes and gizmo geometry whenever they change (at most once per frame). */
+    fun setOnViewChanged(callback: ((ViewInfo) -> Unit)?) {
+        onViewChanged = callback
+        lastViewInfo = null
+    }
+
+    private fun snapshot() = SceneSnapshot(sceneManager.objects, sceneManager.selectedId)
+
+    private fun publishView() {
+        val callback = onViewChanged ?: return
+        val info = ViewInfo(
+            basis = cameraController.state.basis(),
+            gizmo = gizmo.layout()?.let { GizmoFrame(gizmo.tool, it, gizmo.activeAxis) },
+        )
+        if (info != lastViewInfo) {
+            lastViewInfo = info
+            callback(info)
+        }
+    }
+
+    // ---- scene commands ----------------------------------------------------------------------
+
+    var tool: EditorTool
+        get() = gizmo.tool
+        set(value) { gizmo.tool = value }
+
+    /** Adds a primitive next to the existing objects and selects it. */
+    fun addObject(kind: ObjectKind): SceneObject {
+        val position = SpawnPlacement.positionFor(sceneManager.objects.size)
+        val obj = objects.create(kind, Transform(position = position))
+        sceneManager.select(obj.id)
+        return obj
+    }
+
+    /** Copies the selected object next to itself and selects the copy. */
+    fun duplicateSelected(): SceneObject? {
+        val src = sceneManager.selectedId?.let { sceneManager[it] } ?: return null
+        val p = src.transform.position
+        val obj = objects.create(src.kind, src.transform.copy(position = Vec3(p.x + DUPLICATE_OFFSET, p.y, p.z)))
+        sceneManager.select(obj.id)
+        return obj
+    }
+
+    /** Deletes the selected object. Returns false when nothing is selected. */
+    fun deleteSelected(): Boolean {
+        val id = sceneManager.selectedId ?: return false
+        return objects.remove(id)
+    }
+
+    fun select(id: Int?) = sceneManager.select(id)
+
+    fun setTransform(id: Int, transform: Transform) {
+        sceneManager.setTransform(id, transform)
+    }
+
+    fun rename(id: Int, name: String) {
+        if (name.isNotBlank()) sceneManager.rename(id, name.trim())
+    }
+
+    fun setVisible(id: Int, visible: Boolean) {
+        sceneManager.setVisible(id, visible)
+    }
+
+    // ---- view commands -----------------------------------------------------------------------
+
+    fun setGridVisible(visible: Boolean) {
+        grid.isVisible = visible
+    }
+
+    fun resetView() = cameraController.reset()
+
+    /** Centres the camera on the selected object (or the origin when nothing is selected). */
+    fun frameSelected() {
+        val target = sceneManager.selectedId?.let { sceneManager[it] }?.transform?.position ?: Vec3.ZERO
+        cameraController.focusOn(target)
+    }
+
+    fun snapView(yawDegrees: Float, pitchDegrees: Float) = cameraController.snapTo(yawDegrees, pitchDegrees)
+
+    // ---- lifecycle ---------------------------------------------------------------------------
+
+    fun attachTo(surfaceView: SurfaceView) {
+        density = surfaceView.resources.displayMetrics.density
+        renderEngine.attachTo(surfaceView)
+        surfaceView.setOnTouchListener(ViewportTouchHandler(surfaceView.context, touchCallbacks))
+    }
+
+    fun detachFrom(surfaceView: SurfaceView) {
+        surfaceView.setOnTouchListener(null)
+    }
+
+    fun resume() = renderEngine.resume()
+
+    fun pause() = renderEngine.pause()
+
+    /** Releases everything. Order matters: users of materials/scene first, the Engine last. */
+    fun destroy() {
+        if (destroyed) return
+        destroyed = true
+        renderEngine.pause()
+        setOnSceneChanged(null)
+        setOnViewChanged(null)
+        picker.destroy()
+        highlight.destroy()
+        objects.destroy()
+        grid.destroy()
+        lighting.destroy()
+        materials.destroy()
+        renderEngine.destroy()
+    }
+
+    private companion object {
+        const val DUPLICATE_OFFSET = 0.5f
+    }
+}
