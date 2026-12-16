@@ -1,4 +1,4 @@
-# BLENDRA
+# Blendra
 
 An independent native Android 3D modeling editor (Kotlin, Jetpack Compose,
 Google Filament). Not a Blender port. AI-assisted modeling through the Model
@@ -6,19 +6,24 @@ Context Protocol (MCP) is planned but **not implemented yet**.
 
 ## Status
 
-The editor opens a Filament viewport with a procedurally generated cube
-(physically based material), two directional lights plus ambient light, a
-ground grid with X (red) and Z (blue) axes and a dark background.
+Landscape-only editor with a Blender-style layout:
 
-- One-finger drag orbits the camera around the origin, pinch zooms; pitch and
-  distance are clamped and movement is smoothed.
-- Tapping an object selects it (Filament GPU picking): it is tinted orange and
-  outlined by a wireframe box. Tapping empty space clears the selection.
+- **Header** with View / Select / Add / Object menus, **tool bar** (Select, Move, Rotate, Scale) on the left,
+  **outliner** and **properties** on the right (toggle from the header), a **navigation gizmo** top right
+  (tap an axis to look along it) and "User Perspective / Collection | name" text like Blender.
+- **Viewport:** procedurally generated Cube, Sphere and Cylinder with a PBR material, key + fill light plus
+  ambient, ground grid with X (red) and Z (blue) axes.
+- **Camera:** one finger orbits, two fingers pinch-zoom and pan together; pitch/distance clamped, motion smoothed.
+- **Editing:** tap or outliner row to select (orange outline); Move/Rotate/Scale tools show a handle gizmo you drag
+  directly in the viewport; every value can also be stepped with ‹ › or typed; rename, hide/show, duplicate, delete
+  (with confirmation).
+- **Startup:** materials are compiled on a background thread and cached on disk, with a real progress percentage.
+  Only the first launch (or one after a shader change) compiles.
 
-CI builds the APK and runs the JVM unit tests. **Nothing has been run on a
-device or emulator yet**; see the task report for what is untested.
-Not implemented: creating primitives from the UI, transform gizmos, materials
-editor, GLB, save/load, undo/redo, MCP.
+CI builds the APK and runs the JVM unit tests. Not implemented yet: undo/redo, materials editor, GLB import/export,
+save/load, multi-selection, MCP.
+
+Axes: Y is up (as in glTF), unlike Blender's Z-up.
 
 ## Requirements
 
@@ -55,8 +60,8 @@ minSdk 26, targetSdk 35. Versions live in `gradle/libs.versions.toml`.
 
 ## Roadmap
 
-1. ~~Filament scene, orbit camera, basic selection~~ (done, untested on device).
-2. Primitives, transforms, hierarchy, materials, undo/redo.
+1. ~~Viewport, primitives, selection, transform tools, Blender-style UI~~ (done).
+2. Undo/redo, hierarchy, materials editor.
 3. Project save/load, GLB import/export.
 4. MCP server and command bridge (authenticated outbound WebSocket,
    allow-listed tools, validated commands, confirmation for destructive actions).
