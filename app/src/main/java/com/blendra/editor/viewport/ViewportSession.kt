@@ -9,11 +9,12 @@ import com.blendra.editor.render.EditorLighting
 import com.blendra.editor.render.GroundGrid
 import com.blendra.editor.render.RenderEngine
 import com.blendra.editor.render.SelectionHighlight
+import com.blendra.editor.objects.SpawnPlacement
+import com.blendra.editor.scene.ObjectKind
 import com.blendra.editor.scene.SceneListener
 import com.blendra.editor.scene.SceneManager
 import com.blendra.editor.scene.SceneObject
 import com.blendra.editor.transform.Transform
-import com.blendra.editor.transform.Vec3
 
 /**
  * Composition root of the 3D viewport: creates the render engine and every
@@ -44,20 +45,45 @@ class ViewportSession {
 
     init {
         // The default cube rests on the grid (its bottom face at y = 0).
-        objects.createCube("Cube", Transform(position = Vec3(0f, 0.5f, 0f)))
+        objects.create(ObjectKind.CUBE, Transform(position = SpawnPlacement.positionFor(0)))
         renderEngine.onFrame = { dt -> cameraController.update(dt) }
     }
 
-    /** Invoked on the main thread whenever the selection changes (null = nothing selected). */
-    fun setOnSelectionChanged(callback: ((SceneObject?) -> Unit)?) {
+    /**
+     * Invoked on the main thread when the selection changes, and when the
+     * selected object's transform changes. Receives null when nothing is selected.
+     */
+    fun setOnSelectedObjectChanged(callback: ((SceneObject?) -> Unit)?) {
         selectionListener?.let { sceneManager.removeListener(it) }
         selectionListener = callback?.let { cb ->
             object : SceneListener {
                 override fun onSelectionChanged(previousId: Int?, currentId: Int?) {
                     cb(currentId?.let { sceneManager[it] })
                 }
+
+                override fun onTransformChanged(obj: SceneObject) {
+                    if (obj.id == sceneManager.selectedId) cb(obj)
+                }
             }.also { sceneManager.addListener(it) }
         }
+    }
+
+    /** Adds a primitive next to the existing objects and selects it. */
+    fun addObject(kind: ObjectKind): SceneObject {
+        val position = SpawnPlacement.positionFor(sceneManager.objects.size)
+        val obj = objects.create(kind, Transform(position = position))
+        sceneManager.select(obj.id)
+        return obj
+    }
+
+    /** Deletes the selected object. Returns false when nothing is selected. */
+    fun deleteSelected(): Boolean {
+        val id = sceneManager.selectedId ?: return false
+        return objects.remove(id)
+    }
+
+    fun setTransform(id: Int, transform: Transform) {
+        sceneManager.setTransform(id, transform)
     }
 
     fun attachTo(surfaceView: SurfaceView) {
@@ -78,7 +104,7 @@ class ViewportSession {
         if (destroyed) return
         destroyed = true
         renderEngine.pause()
-        setOnSelectionChanged(null)
+        setOnSelectedObjectChanged(null)
         picker.destroy()
         highlight.destroy()
         objects.destroy()

@@ -35,6 +35,8 @@ object CubeGeometry {
         floatArrayOf(-1f, -1f), floatArrayOf(1f, -1f), floatArrayOf(1f, 1f), floatArrayOf(-1f, 1f),
     )
 
+    fun mesh() = MeshData(positions(), tangentFrames(), indices())
+
     /** xyz per vertex, 72 floats. */
     fun positions(): FloatArray {
         val out = FloatArray(VERTEX_COUNT * 3)

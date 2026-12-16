@@ -18,7 +18,8 @@ import com.google.android.filament.Scene as FilamentScene
 
 /**
  * Creates and removes renderable objects and owns their Filament resources
- * (entity + material instance per object; one shared cube mesh).
+ * (entity + material instance per object; one shared vertex/index buffer pair
+ * per primitive kind, created on first use).
  *
  * Registration and ids belong to [SceneManager]. This class listens to it:
  * removing an object from the SceneManager releases its Filament resources
@@ -32,35 +33,21 @@ class ObjectManager(
 ) : SceneListener {
 
     private class Resources(val entity: Int, val material: MaterialInstance)
+    private class MeshBuffers(val vertices: VertexBuffer, val indices: IndexBuffer)
 
     private val resources = HashMap<Int, Resources>()
-    private val cubeVertices: VertexBuffer
-    private val cubeIndices: IndexBuffer
+    private val meshes = HashMap<ObjectKind, MeshBuffers>()
+    private val names = NameGenerator()
     private var destroyed = false
 
     init {
-        cubeVertices = VertexBuffer.Builder()
-            .bufferCount(2)
-            .vertexCount(CubeGeometry.VERTEX_COUNT)
-            .attribute(VertexBuffer.VertexAttribute.POSITION, 0, VertexBuffer.AttributeType.FLOAT3, 0, 12)
-            .attribute(VertexBuffer.VertexAttribute.TANGENTS, 1, VertexBuffer.AttributeType.SHORT4, 0, 8)
-            .normalized(VertexBuffer.VertexAttribute.TANGENTS)
-            .build(engine)
-        cubeVertices.setBufferAt(engine, 0, BufferUtil.floats(CubeGeometry.positions()))
-        cubeVertices.setBufferAt(engine, 1, BufferUtil.shorts(CubeGeometry.tangentFrames()))
-
-        cubeIndices = IndexBuffer.Builder()
-            .indexCount(CubeGeometry.INDEX_COUNT)
-            .bufferType(IndexBuffer.Builder.IndexType.USHORT)
-            .build(engine)
-        cubeIndices.setBuffer(engine, BufferUtil.shorts(CubeGeometry.indices()))
-
         sceneManager.addListener(this)
     }
 
-    /** Creates a unit cube, adds it to the Filament scene and registers it. */
-    fun createCube(name: String, transform: Transform = Transform()): SceneObject {
+    /** Creates a primitive with a unique name, adds it to the Filament scene and registers it. */
+    fun create(kind: ObjectKind, transform: Transform = Transform()): SceneObject {
         check(!destroyed) { "ObjectManager destroyed" }
+        val buffers = meshes.getOrPut(kind) { upload(Primitives.mesh(kind)) }
         val entity = EntityManager.get().create()
         val material = materials.lit.createInstance()
         setColor(material, DEFAULT_COLOR)
@@ -69,7 +56,7 @@ class ObjectManager(
 
         RenderableManager.Builder(1)
             .boundingBox(Box(0f, 0f, 0f, 0.5f, 0.5f, 0.5f))
-            .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, cubeVertices, cubeIndices)
+            .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, buffers.vertices, buffers.indices)
             .material(0, material)
             .castShadows(false)
             .receiveShadows(false)
@@ -80,7 +67,7 @@ class ObjectManager(
         tm.setTransform(tm.getInstance(entity), transform.toMatrix())
         scene.addEntity(entity)
 
-        val obj = sceneManager.register(name, transform, entity, ObjectKind.CUBE)
+        val obj = sceneManager.register(names.next(Primitives.baseName(kind)), transform, entity, kind)
         resources[obj.id] = Resources(entity, material)
         return obj
     }
@@ -108,14 +95,35 @@ class ObjectManager(
         engine.destroyMaterialInstance(r.material)
     }
 
-    /** Removes all objects, then frees the shared mesh. Call before destroying the Engine. */
+    /** Removes all objects, then frees the shared meshes. Call before destroying the Engine. */
     fun destroy() {
         if (destroyed) return
         sceneManager.objects.forEach { sceneManager.remove(it.id) }
         sceneManager.removeListener(this)
         destroyed = true
-        engine.destroyVertexBuffer(cubeVertices)
-        engine.destroyIndexBuffer(cubeIndices)
+        for (m in meshes.values) {
+            engine.destroyVertexBuffer(m.vertices)
+            engine.destroyIndexBuffer(m.indices)
+        }
+        meshes.clear()
+    }
+
+    private fun upload(mesh: MeshData): MeshBuffers {
+        val vb = VertexBuffer.Builder()
+            .bufferCount(2)
+            .vertexCount(mesh.vertexCount)
+            .attribute(VertexBuffer.VertexAttribute.POSITION, 0, VertexBuffer.AttributeType.FLOAT3, 0, 12)
+            .attribute(VertexBuffer.VertexAttribute.TANGENTS, 1, VertexBuffer.AttributeType.SHORT4, 0, 8)
+            .normalized(VertexBuffer.VertexAttribute.TANGENTS)
+            .build(engine)
+        vb.setBufferAt(engine, 0, BufferUtil.floats(mesh.positions))
+        vb.setBufferAt(engine, 1, BufferUtil.shorts(mesh.tangentFrames))
+        val ib = IndexBuffer.Builder()
+            .indexCount(mesh.indices.size)
+            .bufferType(IndexBuffer.Builder.IndexType.USHORT)
+            .build(engine)
+        ib.setBuffer(engine, BufferUtil.shorts(mesh.indices))
+        return MeshBuffers(vb, ib)
     }
 
     private fun setColor(mi: MaterialInstance, c: FloatArray) = mi.setParameter("baseColor", c[0], c[1], c[2], c[3])

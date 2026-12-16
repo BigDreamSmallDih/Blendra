@@ -32,7 +32,8 @@ private const val TAG = "BlendraViewport"
 @Composable
 fun FilamentViewport(
     modifier: Modifier = Modifier,
-    onSelectionChanged: (SceneObject?) -> Unit = {},
+    onSessionChanged: (ViewportSession?) -> Unit = {},
+    onSelectedObjectChanged: (SceneObject?) -> Unit = {},
 ) {
     val sessionResult = remember {
         runCatching { ViewportSession() }.onFailure { Log.e(TAG, "Viewport failed to start", it) }
@@ -50,12 +51,17 @@ fun FilamentViewport(
         }
         return
     }
-    val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
+    val currentOnSelectionChanged by rememberUpdatedState(onSelectedObjectChanged)
+    val currentOnSessionChanged by rememberUpdatedState(onSessionChanged)
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(session) {
-        session.setOnSelectionChanged { currentOnSelectionChanged(it) }
-        onDispose { session.destroy() }
+        session.setOnSelectedObjectChanged { currentOnSelectionChanged(it) }
+        currentOnSessionChanged(session)
+        onDispose {
+            currentOnSessionChanged(null)
+            session.destroy()
+        }
     }
 
     DisposableEffect(session, lifecycleOwner) {

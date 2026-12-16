@@ -80,7 +80,8 @@ class RenderEngine {
         view.camera = camera
         renderer.clearOptions = renderer.clearOptions.apply {
             clear = true
-            clearColor = floatArrayOf(0.12f, 0.12f, 0.14f, 1.0f)
+            // Linear values (~sRGB 30,30,36); 0.12 linear showed up as a mid grey.
+            clearColor = floatArrayOf(0.013f, 0.013f, 0.018f, 1.0f)
         }
         updateProjection()
     }
