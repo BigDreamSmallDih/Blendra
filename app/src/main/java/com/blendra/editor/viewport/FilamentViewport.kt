@@ -1,7 +1,14 @@
 package com.blendra.editor.viewport
 
 import android.view.SurfaceView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import android.util.Log
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -12,6 +19,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.blendra.editor.scene.SceneObject
+
+private const val TAG = "BlendraViewport"
 
 /**
  * Compose host for the Filament viewport.
@@ -25,7 +34,22 @@ fun FilamentViewport(
     modifier: Modifier = Modifier,
     onSelectionChanged: (SceneObject?) -> Unit = {},
 ) {
-    val session = remember { ViewportSession() }
+    val sessionResult = remember {
+        runCatching { ViewportSession() }.onFailure { Log.e(TAG, "Viewport failed to start", it) }
+    }
+    val session = sessionResult.getOrNull()
+    if (session == null) {
+        val error = sessionResult.exceptionOrNull()
+        Box(modifier = modifier.fillMaxSize()) {
+            Text(
+                text = "3D viewport failed to start:\n${error?.javaClass?.simpleName}: ${error?.message}",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(24.dp),
+            )
+        }
+        return
+    }
     val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
     val lifecycleOwner = LocalLifecycleOwner.current
 

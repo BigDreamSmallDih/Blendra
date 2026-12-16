@@ -25,6 +25,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // x86_64 only so debug builds also run on emulators; release stays ARM-only.
+            ndk { abiFilters += listOf("x86_64") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

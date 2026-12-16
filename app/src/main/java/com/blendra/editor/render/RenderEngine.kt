@@ -6,6 +6,7 @@ import android.view.SurfaceView
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
+import com.google.android.filament.Filament
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.SwapChain
@@ -27,6 +28,14 @@ import com.google.android.filament.android.UiHelper
  * so loops can never be duplicated.
  */
 class RenderEngine {
+
+    companion object {
+        init {
+            // Loads libfilament-jni.so. Filament's Engine does not do this
+            // itself; without it Engine.create() throws UnsatisfiedLinkError.
+            Filament.init()
+        }
+    }
 
     val engine: Engine = Engine.create(Engine.Backend.OPENGL)
     val renderer: Renderer = engine.createRenderer()
