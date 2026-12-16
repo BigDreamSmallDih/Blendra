@@ -83,6 +83,11 @@ class ObjectManager(
         return obj
     }
 
+    /** Makes generated names avoid [name] (after loading a project). */
+    fun reserveName(name: String) = names.reserve(name)
+
+    fun resetNames() = names.clear()
+
     /** Removes the object from the scene and releases its Filament resources. */
     fun remove(id: Int): Boolean = sceneManager.remove(id) != null
 

@@ -34,6 +34,9 @@ fun Header(
     canRedo: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onOpenProject: () -> Unit,
+    onSaveProject: () -> Unit,
+    onExportGlb: () -> Unit,
     showGrid: Boolean,
     showPanel: Boolean,
     onAdd: (ObjectKind) -> Unit,
@@ -51,6 +54,11 @@ fun Header(
     ) {
         Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
             Text("Blendra", color = BlenderColors.Text, fontSize = 12.sp)
+        }
+        MenuButton("File") { close ->
+            Item("Open Project…") { onOpenProject(); close() }
+            Item("Save Project…") { onSaveProject(); close() }
+            Item("Export GLB…") { onExportGlb(); close() }
         }
         MenuButton("Edit") { close ->
             Item("Undo", enabled = canUndo) { onUndo(); close() }

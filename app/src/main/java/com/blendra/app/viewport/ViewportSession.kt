@@ -29,6 +29,11 @@ import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.SceneListener
 import com.blendra.app.scene.SceneManager
 import com.blendra.app.scene.SceneObject
+import com.blendra.app.objects.MeshData
+import com.blendra.app.objects.Primitives
+import com.blendra.app.storage.ExportItem
+import com.blendra.app.storage.GlbExporter
+import com.blendra.app.storage.ProjectFile
 import com.blendra.app.transform.Transform
 import com.blendra.app.transform.Vec3
 
@@ -218,6 +223,39 @@ class ViewportSession(binaries: MaterialBinaries) {
     fun undo(): Boolean = history.undo(editOps).also { pushSnapshot() }
 
     fun redo(): Boolean = history.redo(editOps).also { pushSnapshot() }
+
+    // ---- files -------------------------------------------------------------------------------
+
+    /** The scene as a project file (JSON text). */
+    fun projectJson(): String = ProjectFile.encode(sceneManager.objects.map { it.toSpec() })
+
+    /**
+     * Replaces the whole scene with the project in [text]. The file is fully validated first, so a
+     * bad file throws [ProjectFile.ProjectFormatException] and leaves the current scene untouched.
+     * Clears the undo history. Returns the number of objects loaded.
+     */
+    fun loadProject(text: String): Int {
+        val specs = ProjectFile.decode(text)
+        sceneManager.select(null)
+        sceneManager.objects.forEach { objects.remove(it.id) }
+        objects.resetNames()
+        for (spec in specs) {
+            objects.reserveName(spec.name)
+            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible)
+        }
+        history.clear()
+        pushSnapshot()
+        return specs.size
+    }
+
+    /** Visible objects as a binary glTF, or null when there is nothing to export. */
+    fun exportGlb(): ByteArray? {
+        val meshes = HashMap<ObjectKind, MeshData>()
+        val items = sceneManager.objects.filter { it.visible }.map {
+            ExportItem(it.name, it.transform, Primitives.baseName(it.kind), meshes.getOrPut(it.kind) { Primitives.mesh(it.kind) })
+        }
+        return if (items.isEmpty()) null else GlbExporter.export(items)
+    }
 
     // ---- view commands -----------------------------------------------------------------------
 

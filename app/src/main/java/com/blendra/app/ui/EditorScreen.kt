@@ -1,5 +1,10 @@
 package com.blendra.app.ui
 
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +24,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,12 +37,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import com.blendra.app.gizmo.EditorTool
 import com.blendra.app.material.MaterialBinaries
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.storage.ProjectFile
 import com.blendra.app.transform.TransformEditor
 import com.blendra.app.transform.TransformMode
 import com.blendra.app.viewport.FilamentViewport
 import com.blendra.app.viewport.SceneSnapshot
 import com.blendra.app.viewport.ViewInfo
 import com.blendra.app.viewport.ViewportSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Which transform field is being typed into. */
 private data class EditTarget(val mode: TransformMode, val axis: Int)
@@ -56,6 +67,52 @@ fun EditorScreen(binaries: MaterialBinaries) {
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<EditTarget?>(null) }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingOpen by remember { mutableStateOf<Uri?>(null) }
+
+    fun openProject(uri: Uri) {
+        scope.launch {
+            val bytes = readLimited(context, uri, ProjectFile.MAX_BYTES)
+            val s = session
+            if (bytes == null || s == null) {
+                toast(context, "Could not read that file (or it is too large)")
+                return@launch
+            }
+            try {
+                val n = s.loadProject(String(bytes, Charsets.UTF_8))
+                toast(context, "Opened project ($n objects)")
+            } catch (e: ProjectFile.ProjectFormatException) {
+                toast(context, "Cannot open: ${e.message}")
+            }
+        }
+    }
+
+    // The user picks every file through the system file picker; the app never browses storage itself.
+    val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            if (scene.objects.isEmpty()) openProject(uri) else pendingOpen = uri
+        }
+    }
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val text = session?.projectJson()
+        if (uri != null && text != null) {
+            scope.launch {
+                val ok = writeTo(context, uri, text.toByteArray(Charsets.UTF_8))
+                toast(context, if (ok) "Project saved" else "Could not save the project")
+            }
+        }
+    }
+    val glbLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/gltf-binary")) { uri ->
+        val bytes = session?.exportGlb()
+        if (uri != null && bytes != null) {
+            scope.launch {
+                val ok = writeTo(context, uri, bytes)
+                toast(context, if (ok) "Exported GLB" else "Could not export the GLB")
+            }
+        }
+    }
+
     LaunchedEffect(session, tool) { session?.tool = tool }
     LaunchedEffect(session, showGrid) { session?.setGridVisible(showGrid) }
 
@@ -73,6 +130,12 @@ fun EditorScreen(binaries: MaterialBinaries) {
             canRedo = scene.canRedo,
             onUndo = { session?.undo() },
             onRedo = { session?.redo() },
+            onOpenProject = { openLauncher.launch(arrayOf("*/*")) },
+            onSaveProject = { saveLauncher.launch("Untitled.blendra.json") },
+            onExportGlb = {
+                if (scene.objects.none { it.visible }) toast(context, "Nothing visible to export")
+                else glbLauncher.launch("Untitled.glb")
+            },
             showGrid = showGrid,
             showPanel = showPanel,
             onAdd = { session?.addObject(it) },
@@ -125,9 +188,19 @@ fun EditorScreen(binaries: MaterialBinaries) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete ${selected?.name ?: "object"}?", fontSize = 16.sp) },
-            text = { Text("This cannot be undone yet.", fontSize = 13.sp) },
+            text = { Text("You can bring it back with Edit > Undo.", fontSize = 13.sp) },
             confirmButton = { TextButton(onClick = { session?.deleteSelected(); confirmDelete = false }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+
+    pendingOpen?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingOpen = null },
+            title = { Text("Open project?", fontSize = 16.sp) },
+            text = { Text("This replaces the current scene. Unsaved changes are lost.", fontSize = 13.sp) },
+            confirmButton = { TextButton(onClick = { pendingOpen = null; openProject(uri) }) { Text("Open") } },
+            dismissButton = { TextButton(onClick = { pendingOpen = null }) { Text("Cancel") } },
         )
     }
 
@@ -143,6 +216,32 @@ fun EditorScreen(binaries: MaterialBinaries) {
             onDismiss = { editing = null },
         )
     }
+}
+
+private fun toast(context: Context, message: String) =
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+
+private suspend fun writeTo(context: Context, uri: Uri, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } != null
+    }.getOrDefault(false)
+}
+
+/** Reads at most [max] bytes; returns null on failure or when the file is larger. */
+private suspend fun readLimited(context: Context, uri: Uri, max: Int): ByteArray? = withContext(Dispatchers.IO) {
+    runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > max) return@runCatching null
+            }
+            out.toByteArray()
+        }
+    }.getOrNull()
 }
 
 internal fun fieldTitle(mode: TransformMode) = when (mode) {
