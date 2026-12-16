@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class IconKind { SELECT, MOVE, ROTATE, SCALE, EYE, EYE_OFF, CUBE, SPHERE, CYLINDER, PANEL }
+enum class IconKind { SELECT, MOVE, ROTATE, SCALE, EYE, EYE_OFF, CUBE, SPHERE, CYLINDER, PANEL, UNDO, REDO }
 
 /** Small vector icons drawn with Canvas (no icon library needed). */
 @Composable
@@ -86,6 +86,12 @@ private fun DrawScope.draw(kind: IconKind, color: Color) {
             drawLine(color, p(0.22f, 0.22f), p(0.22f, 0.78f), w)
             drawLine(color, p(0.78f, 0.22f), p(0.78f, 0.78f), w)
             drawArc(color, 0f, 180f, false, p(0.22f, 0.68f), Size(s * 0.56f, s * 0.2f), style = stroke)
+        }
+        IconKind.UNDO, IconKind.REDO -> {
+            val d = if (kind == IconKind.UNDO) 1f else -1f
+            fun q(x: Float, y: Float) = p(0.5f + (x - 0.5f) * d, y)
+            drawArc(color, 200f, 250f, false, p(0.22f, 0.3f), Size(s * 0.56f, s * 0.46f), style = stroke)
+            arrowHead(color, q(0.2f, 0.4f), -0.8f * d, 0.6f, s * 0.22f)
         }
         IconKind.PANEL -> {
             drawRect(color, p(0.12f, 0.18f), Size(s * 0.76f, s * 0.64f), style = stroke)

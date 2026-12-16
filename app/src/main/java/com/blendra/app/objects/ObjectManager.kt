@@ -44,9 +44,20 @@ class ObjectManager(
         sceneManager.addListener(this)
     }
 
-    /** Creates a primitive with a unique name, adds it to the Filament scene and registers it. */
-    fun create(kind: ObjectKind, transform: Transform = Transform()): SceneObject {
+    /**
+     * Creates a primitive, adds it to the Filament scene (unless hidden) and registers it.
+     * [name], [id] and [visible] are only given when restoring an object (undo/redo);
+     * otherwise a unique name and a fresh id are generated.
+     */
+    fun create(
+        kind: ObjectKind,
+        transform: Transform = Transform(),
+        name: String? = null,
+        id: Int? = null,
+        visible: Boolean = true,
+    ): SceneObject {
         check(!destroyed) { "ObjectManager destroyed" }
+        require(id == null || sceneManager[id] == null) { "object id $id is already in use" }
         val buffers = meshes.getOrPut(kind) { upload(Primitives.mesh(kind)) }
         val entity = EntityManager.get().create()
         val material = materials.lit.createInstance()
@@ -65,9 +76,9 @@ class ObjectManager(
         val tm = engine.transformManager
         tm.create(entity)
         tm.setTransform(tm.getInstance(entity), transform.toMatrix())
-        scene.addEntity(entity)
+        if (visible) scene.addEntity(entity)
 
-        val obj = sceneManager.register(names.next(Primitives.baseName(kind)), transform, entity, kind)
+        val obj = sceneManager.register(name ?: names.next(Primitives.baseName(kind)), transform, entity, kind, id, visible)
         resources[obj.id] = Resources(entity, material)
         return obj
     }

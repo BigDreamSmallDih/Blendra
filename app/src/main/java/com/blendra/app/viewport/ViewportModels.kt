@@ -6,7 +6,12 @@ import com.blendra.app.gizmo.GizmoLayout
 import com.blendra.app.scene.SceneObject
 
 /** Everything the UI needs to know about the scene content. */
-data class SceneSnapshot(val objects: List<SceneObject>, val selectedId: Int?) {
+data class SceneSnapshot(
+    val objects: List<SceneObject>,
+    val selectedId: Int?,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+) {
     val selected: SceneObject? get() = objects.firstOrNull { it.id == selectedId }
 }
 

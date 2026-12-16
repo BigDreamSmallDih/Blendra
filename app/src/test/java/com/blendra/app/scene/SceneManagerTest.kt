@@ -111,4 +111,24 @@ class SceneManagerTest {
         assertFalse(sm[a.id]!!.visible)
         assertFalse(sm.setVisible(99, true))
     }
+
+    @Test fun explicitIdRestoresObjectAndKeepsCounterAhead() {
+        val sm = SceneManager()
+        val a = sm.add("A", 1)
+        sm.remove(a.id)
+        val restored = sm.register("A", Transform(), 2, ObjectKind.CUBE, id = a.id, visible = false)
+        assertEquals(a.id, restored.id)
+        assertFalse(restored.visible)
+        val fresh = sm.add("B", 3)
+        assertTrue(fresh.id > a.id)
+        val far = sm.register("F", Transform(), 4, ObjectKind.CUBE, id = 50)
+        assertEquals(50, far.id)
+        assertTrue(sm.add("C", 5).id > 50)
+    }
+
+    @Test(expected = IllegalArgumentException::class) fun explicitIdInUseIsRejected() {
+        val sm = SceneManager()
+        val a = sm.add("A", 1)
+        sm.register("Dup", Transform(), 2, ObjectKind.CUBE, id = a.id)
+    }
 }

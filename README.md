@@ -20,7 +20,7 @@ Landscape-only editor with a Blender-style layout:
 - **Startup:** materials are compiled on a background thread and cached on disk, with a real progress percentage.
   Only the first launch (or one after a shader change) compiles.
 
-CI builds the APK and runs the JVM unit tests. Not implemented yet: undo/redo, materials editor, GLB import/export,
+CI builds the APK and runs the JVM unit tests. Undo/redo covers add, delete, move/rotate/scale, rename and visibility. Not implemented yet: materials editor, GLB import/export,
 save/load, multi-selection, MCP.
 
 Axes: Y is up (as in glTF), unlike Blender's Z-up.
@@ -61,7 +61,7 @@ minSdk 26, targetSdk 35. Versions live in `gradle/libs.versions.toml`.
 ## Roadmap
 
 1. ~~Viewport, primitives, selection, transform tools, Blender-style UI~~ (done).
-2. Undo/redo, hierarchy, materials editor.
+2. ~~Undo/redo~~ (done), hierarchy, materials editor.
 3. Project save/load, GLB import/export.
 4. MCP server and command bridge (authenticated outbound WebSocket,
    allow-listed tools, validated commands, confirmation for destructive actions).

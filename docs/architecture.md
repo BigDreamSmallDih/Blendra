@@ -16,6 +16,7 @@ only a `package-info.kt`; nothing there is implemented.
 | `scene`     | Scene manager              | `SceneManager` (ids, names, transforms, visibility, selection; no Filament types), `SceneObject`, `SceneListener` |
 | `objects`   | Object manager             | `ObjectManager`, `Primitives` + `CubeGeometry` / `SphereGeometry` / `CylinderGeometry`, `NameGenerator`, `SpawnPlacement` |
 | `transform` | Transform system           | `Transform`, `Vec3`, `RotationMath`, `TransformEditor` |
+| `edit`      | Undo/redo                  | `EditHistory` (stacks, merging of rapid edits, limit), `EditCommand` (add, delete, transform, rename, visibility), `EditOps` (scene operations a command uses; implemented by `ViewportSession`). Objects keep their ids when restored, so older steps stay valid. |
 | `gizmo`     | Direct manipulation        | `GizmoLayout` (screen geometry, hit tests, drag maths), `GizmoController`, `EditorTool` |
 | `material`  | Material system            | `MaterialSources`, `MaterialCompiler` (background compile + disk cache), `MaterialLibrary` |
 | `camera`    | Camera                     | `OrbitCameraState` (orbit, zoom, pan, snap), `ScreenProjection`, `CameraController` |

@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -116,6 +117,8 @@ private fun Properties(
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp)) {
         var name by remember(obj.id) { mutableStateOf(obj.name) }
+        // Refresh the field when the name changes from outside (undo/redo).
+        LaunchedEffect(obj.name) { if (obj.name != name.trim()) name = obj.name }
         BasicTextField(
             value = name,
             onValueChange = { name = it; onRename(obj.id, it) },

@@ -16,6 +16,8 @@ class GizmoController(
     private val sceneManager: SceneManager,
     private val projection: () -> ScreenProjection?,
     private val density: () -> Float,
+    /** Called once when a drag ends with a changed transform (for undo history). */
+    private val onDragFinished: (id: Int, before: Transform, after: Transform) -> Unit = { _, _, _ -> },
 ) {
     var tool: EditorTool = EditorTool.SELECT
         set(value) {
@@ -27,6 +29,8 @@ class GizmoController(
     var activeAxis: Int = -1
         private set
     private var activeSample = -1
+    private var dragObjectId = -1
+    private var dragStart: Transform? = null
 
     /** Gizmo geometry for the current selection, or null when nothing should be drawn. */
     fun layout(): GizmoLayout? {
@@ -52,6 +56,11 @@ class GizmoController(
                 activeSample = hit?.sample ?: -1
             }
             EditorTool.SELECT -> activeAxis = -1
+        }
+        if (activeAxis >= 0) {
+            val id = sceneManager.selectedId
+            dragObjectId = id ?: -1
+            dragStart = id?.let { sceneManager[it]?.transform }
         }
         return activeAxis >= 0
     }
@@ -82,8 +91,13 @@ class GizmoController(
     }
 
     fun onUp() {
+        val start = dragStart
+        val end = sceneManager[dragObjectId]?.transform
+        if (activeAxis >= 0 && start != null && end != null && start != end) onDragFinished(dragObjectId, start, end)
         activeAxis = -1
         activeSample = -1
+        dragObjectId = -1
+        dragStart = null
     }
 
     private fun add(v: Vec3, axis: Int, d: Float) = when (axis) {

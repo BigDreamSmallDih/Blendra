@@ -1,8 +1,19 @@
 package com.blendra.app.viewport
 
+import android.os.SystemClock
 import android.view.SurfaceView
 import com.blendra.app.camera.CameraController
 import com.blendra.app.camera.ScreenProjection
+import com.blendra.app.edit.AddObject
+import com.blendra.app.edit.DeleteObject
+import com.blendra.app.edit.EditCommand
+import com.blendra.app.edit.EditHistory
+import com.blendra.app.edit.EditOps
+import com.blendra.app.edit.ObjectSpec
+import com.blendra.app.edit.RenameChange
+import com.blendra.app.edit.TransformChange
+import com.blendra.app.edit.VisibilityChange
+import com.blendra.app.edit.toSpec
 import com.blendra.app.gizmo.EditorTool
 import com.blendra.app.gizmo.GizmoController
 import com.blendra.app.material.MaterialBinaries
@@ -41,7 +52,27 @@ class ViewportSession(binaries: MaterialBinaries) {
     private val picker = ObjectPicker(renderEngine.view, sceneManager)
 
     private var density = 1f
-    private val gizmo = GizmoController(sceneManager, projection = ::projection, density = { density })
+    private val history = EditHistory(clock = SystemClock::uptimeMillis)
+    private val gizmo = GizmoController(
+        sceneManager,
+        projection = ::projection,
+        density = { density },
+        onDragFinished = { id, before, after -> record(TransformChange(id, before, after)) },
+    )
+
+    /** Applies history commands to the real scene; the gizmo and UI keep working through the same listeners. */
+    private val editOps = object : EditOps {
+        override fun create(spec: ObjectSpec) {
+            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible)
+        }
+        override fun remove(id: Int) { objects.remove(id) }
+        override fun setTransform(id: Int, transform: Transform) { sceneManager.setTransform(id, transform) }
+        override fun rename(id: Int, name: String) { sceneManager.rename(id, name) }
+        override fun setVisible(id: Int, visible: Boolean) { sceneManager.setVisible(id, visible) }
+        override fun select(id: Int?) = sceneManager.select(id)
+    }
+
+    private var sceneCallback: ((SceneSnapshot) -> Unit)? = null
 
     private var sceneListener: SceneListener? = null
     private var onViewChanged: ((ViewInfo) -> Unit)? = null
@@ -80,6 +111,7 @@ class ViewportSession(binaries: MaterialBinaries) {
     fun setOnSceneChanged(callback: ((SceneSnapshot) -> Unit)?) {
         sceneListener?.let { sceneManager.removeListener(it) }
         sceneListener = null
+        sceneCallback = callback
         if (callback == null) return
         val listener = object : SceneListener {
             private fun push() = callback(snapshot())
@@ -101,7 +133,16 @@ class ViewportSession(binaries: MaterialBinaries) {
         lastViewInfo = null
     }
 
-    private fun snapshot() = SceneSnapshot(sceneManager.objects, sceneManager.selectedId)
+    private fun snapshot() = SceneSnapshot(
+        sceneManager.objects, sceneManager.selectedId, history.canUndo, history.canRedo,
+    )
+
+    private fun pushSnapshot() { sceneCallback?.invoke(snapshot()) }
+
+    private fun record(command: EditCommand) {
+        history.record(command)
+        pushSnapshot()
+    }
 
     private fun publishView() {
         val callback = onViewChanged ?: return
@@ -126,6 +167,7 @@ class ViewportSession(binaries: MaterialBinaries) {
         val position = SpawnPlacement.positionFor(sceneManager.objects.size)
         val obj = objects.create(kind, Transform(position = position))
         sceneManager.select(obj.id)
+        record(AddObject(obj.toSpec()))
         return obj
     }
 
@@ -135,28 +177,47 @@ class ViewportSession(binaries: MaterialBinaries) {
         val p = src.transform.position
         val obj = objects.create(src.kind, src.transform.copy(position = Vec3(p.x + DUPLICATE_OFFSET, p.y, p.z)))
         sceneManager.select(obj.id)
+        record(AddObject(obj.toSpec()))
         return obj
     }
 
     /** Deletes the selected object. Returns false when nothing is selected. */
     fun deleteSelected(): Boolean {
         val id = sceneManager.selectedId ?: return false
-        return objects.remove(id)
+        val spec = sceneManager[id]?.toSpec() ?: return false
+        if (!objects.remove(id)) return false
+        record(DeleteObject(spec))
+        return true
     }
 
     fun select(id: Int?) = sceneManager.select(id)
 
     fun setTransform(id: Int, transform: Transform) {
+        val before = sceneManager[id]?.transform ?: return
+        if (before == transform) return
         sceneManager.setTransform(id, transform)
+        record(TransformChange(id, before, transform))
     }
 
     fun rename(id: Int, name: String) {
-        if (name.isNotBlank()) sceneManager.rename(id, name.trim())
+        if (name.isBlank()) return
+        val before = sceneManager[id]?.name ?: return
+        val after = name.trim()
+        if (before == after) return
+        sceneManager.rename(id, after)
+        record(RenameChange(id, before, after))
     }
 
     fun setVisible(id: Int, visible: Boolean) {
+        val before = sceneManager[id]?.visible ?: return
+        if (before == visible) return
         sceneManager.setVisible(id, visible)
+        record(VisibilityChange(id, before, visible))
     }
+
+    fun undo(): Boolean = history.undo(editOps).also { pushSnapshot() }
+
+    fun redo(): Boolean = history.redo(editOps).also { pushSnapshot() }
 
     // ---- view commands -----------------------------------------------------------------------
 

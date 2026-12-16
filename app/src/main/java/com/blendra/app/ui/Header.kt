@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,10 @@ import com.blendra.app.scene.ObjectKind
 @Composable
 fun Header(
     hasSelection: Boolean,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     showGrid: Boolean,
     showPanel: Boolean,
     onAdd: (ObjectKind) -> Unit,
@@ -44,12 +49,13 @@ fun Header(
         Modifier.fillMaxWidth().height(30.dp).background(BlenderColors.Header),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "Blendra",
-            color = BlenderColors.Text,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 10.dp),
-        )
+        Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            Text("Blendra", color = BlenderColors.Text, fontSize = 12.sp)
+        }
+        MenuButton("Edit") { close ->
+            Item("Undo", enabled = canUndo) { onUndo(); close() }
+            Item("Redo", enabled = canRedo) { onRedo(); close() }
+        }
         MenuButton("View") { close ->
             Item("Reset View") { onResetView(); close() }
             Item("Frame Selected") { onFrameSelected(); close() }
@@ -69,6 +75,9 @@ fun Header(
             Item("Delete", enabled = hasSelection) { onDelete(); close() }
         }
         Spacer(Modifier.weight(1f))
+        HeaderIcon(IconKind.UNDO, canUndo, onUndo)
+        HeaderIcon(IconKind.REDO, canRedo, onRedo)
+        Spacer(Modifier.width(8.dp))
         Text("Object Mode", color = BlenderColors.TextDim, fontSize = 12.sp)
         Box(
             Modifier.padding(horizontal = 6.dp).size(26.dp).clickable(onClick = onTogglePanel),
@@ -80,20 +89,28 @@ fun Header(
     }
 }
 
+@Composable
+private fun HeaderIcon(kind: IconKind, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(26.dp).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        BlenderIcon(kind, if (enabled) BlenderColors.Text else BlenderColors.TextDim.copy(alpha = 0.4f), 16.dp)
+    }
+}
+
 private fun check(on: Boolean, label: String) = if (on) "✓  $label" else "     $label"
 
 @Composable
 private fun MenuButton(label: String, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        Text(
-            label,
-            color = BlenderColors.Text,
-            fontSize = 12.sp,
-            modifier = Modifier
-                .clickable { expanded = true }
-                .padding(horizontal = 9.dp, vertical = 6.dp),
-        )
+    Box(Modifier.fillMaxHeight()) {
+        Box(
+            Modifier.fillMaxHeight().clickable { expanded = true }.padding(horizontal = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, color = BlenderColors.Text, fontSize = 12.sp)
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             content { expanded = false }
         }

@@ -69,6 +69,10 @@ fun EditorScreen(binaries: MaterialBinaries) {
     ) {
         Header(
             hasSelection = selected != null,
+            canUndo = scene.canUndo,
+            canRedo = scene.canRedo,
+            onUndo = { session?.undo() },
+            onRedo = { session?.redo() },
             showGrid = showGrid,
             showPanel = showPanel,
             onAdd = { session?.addObject(it) },

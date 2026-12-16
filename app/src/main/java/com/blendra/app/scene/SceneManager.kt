@@ -28,9 +28,22 @@ class SceneManager {
         listeners.remove(listener)
     }
 
-    /** Registers a new object and returns it with a fresh id. Ids are never reused. */
-    fun register(name: String, transform: Transform, entity: Int, kind: ObjectKind): SceneObject {
-        val obj = SceneObject(nextId++, name, transform, entity, kind)
+    /**
+     * Registers a new object and returns it. Without [id] a fresh id is allocated; ids are never
+     * handed out twice. An explicit [id] (used to restore an object for undo/redo) must be unused.
+     */
+    fun register(
+        name: String,
+        transform: Transform,
+        entity: Int,
+        kind: ObjectKind,
+        id: Int? = null,
+        visible: Boolean = true,
+    ): SceneObject {
+        require(id == null || id !in objectsById) { "object id $id is already in use" }
+        val assigned = id ?: nextId
+        nextId = maxOf(nextId, assigned + 1)
+        val obj = SceneObject(assigned, name, transform, entity, kind, visible)
         objectsById[obj.id] = obj
         notify { it.onObjectAdded(obj) }
         return obj
