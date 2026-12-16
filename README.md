@@ -44,7 +44,7 @@ Architecture: [docs/architecture.md](docs/architecture.md).
 ## Stack
 
 Kotlin 2.1.21, AGP 8.9.3, Gradle 8.14.3, Compose BOM 2025.06.01,
-Filament 1.79.0 (`filament-android`, `gltfio-android`, `filament-utils-android`),
+Filament 1.58.0 (`filament-android`, `gltfio-android`, `filament-utils-android`),
 minSdk 26, targetSdk 35. Versions live in `gradle/libs.versions.toml`.
 
 ## Roadmap
