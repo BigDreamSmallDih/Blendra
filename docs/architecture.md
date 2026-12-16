@@ -21,7 +21,7 @@ only a `package-info.kt`; nothing there is implemented.
 | `material`  | Material system            | `MaterialSources`, `MaterialCompiler` (background compile + disk cache), `MaterialLibrary` |
 | `camera`    | Camera                     | `OrbitCameraState` (orbit, zoom, pan, snap), `ScreenProjection`, `CameraController` |
 | `picking`   | Object picking             | `ObjectPicker` (Filament GPU picking, `View.pick`) |
-| `storage`   | Project storage / GLB      | placeholder |
+| `storage`   | Files                      | `ProjectFile` (strict JSON project format, size/count limits), `GlbExporter` (binary glTF 2.0), `Json` (small parser/writer, JVM-testable) |
 | `mcp`       | MCP command bridge         | placeholder, reserved |
 
 ## Runtime flow
