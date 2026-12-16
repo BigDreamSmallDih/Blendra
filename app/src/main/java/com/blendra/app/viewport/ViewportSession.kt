@@ -25,6 +25,7 @@ import com.blendra.app.render.EditorLighting
 import com.blendra.app.render.GroundGrid
 import com.blendra.app.render.RenderEngine
 import com.blendra.app.render.SelectionHighlight
+import com.blendra.app.mcp.SceneControl
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.SceneListener
 import com.blendra.app.scene.SceneManager
@@ -223,6 +224,37 @@ class ViewportSession(binaries: MaterialBinaries) {
     fun undo(): Boolean = history.undo(editOps).also { pushSnapshot() }
 
     fun redo(): Boolean = history.redo(editOps).also { pushSnapshot() }
+
+    /**
+     * What remote (MCP) commands may do. Every change goes through the same history as the user's
+     * own edits, so anything Claude does can be undone from Edit > Undo.
+     */
+    val remoteControl: SceneControl = object : SceneControl {
+        override val objects: List<SceneObject> get() = sceneManager.objects
+
+        override fun create(kind: ObjectKind, name: String?, transform: Transform): SceneObject {
+            if (name != null) this@ViewportSession.objects.reserveName(name)
+            val obj = this@ViewportSession.objects.create(kind, transform, name)
+            sceneManager.select(obj.id)
+            record(AddObject(obj.toSpec()))
+            return obj
+        }
+
+        override fun delete(id: Int): Boolean {
+            val spec = sceneManager[id]?.toSpec() ?: return false
+            if (!this@ViewportSession.objects.remove(id)) return false
+            record(DeleteObject(spec))
+            return true
+        }
+
+        override fun setTransform(id: Int, transform: Transform): Boolean {
+            if (sceneManager[id] == null) return false
+            this@ViewportSession.setTransform(id, transform)
+            return true
+        }
+
+        override fun exportGlb(): ByteArray? = this@ViewportSession.exportGlb()
+    }
 
     // ---- files -------------------------------------------------------------------------------
 
