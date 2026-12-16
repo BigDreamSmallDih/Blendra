@@ -1,0 +1,16 @@
+{
+  "name": "blendra-mcp-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "BLENDRA MCP server (placeholder; protocol not implemented yet)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}
