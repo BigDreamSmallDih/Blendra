@@ -68,9 +68,12 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // Filament: core renderer, glTF/GLB loader (for the import/export phase)
-    // and Kotlin helpers. See docs/decisions/0002-filament.md.
+    // Filament: core renderer, runtime material compiler (filamat), glTF/GLB
+    // loader (for the import/export phase) and Kotlin helpers. See docs/decisions/0002-filament.md.
     implementation(libs.filament.android)
+    implementation(libs.filamat.android)
     implementation(libs.gltfio.android)
     implementation(libs.filament.utils.android)
+
+    testImplementation(libs.junit)
 }

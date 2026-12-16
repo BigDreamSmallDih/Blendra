@@ -1,0 +1,18 @@
+package com.blendra.editor.scene
+
+import com.blendra.editor.transform.Transform
+
+enum class ObjectKind { CUBE }
+
+/**
+ * Immutable record of an object in the scene. It deliberately holds only the
+ * Filament entity id (an Int), not Filament resources, so the scene model can
+ * be unit tested on the JVM. Resource ownership lives in `ObjectManager`.
+ */
+data class SceneObject(
+    val id: Int,
+    val name: String,
+    val transform: Transform,
+    val entity: Int,
+    val kind: ObjectKind,
+)

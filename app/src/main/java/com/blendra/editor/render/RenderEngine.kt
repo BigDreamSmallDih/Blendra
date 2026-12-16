@@ -15,34 +15,49 @@ import com.google.android.filament.android.DisplayHelper
 import com.google.android.filament.android.UiHelper
 
 /**
- * Owns the Filament objects for one viewport and drives the render loop.
+ * Owns the Filament engine-level objects for one viewport and drives the
+ * render loop.
  *
- * Lifecycle: [attachTo] once, [destroy] once. All calls must be made on the
- * main thread (Filament's Java API is not thread safe).
+ * Lifecycle: [attachTo] once, [resume]/[pause] with the Activity, [destroy]
+ * once. Everything must be called on the main thread (Filament's Java API is
+ * not thread safe).
  *
- * This is intentionally the only class in the app that creates Filament
- * engine-level objects, so later systems (scene, material) can depend on a
- * single, well-defined owner.
+ * The loop runs only while [resume]d, the surface exists and the engine is not
+ * destroyed; `running` guarantees at most one Choreographer callback is queued,
+ * so loops can never be duplicated.
  */
 class RenderEngine {
 
-    val engine: Engine = Engine.create()
+    val engine: Engine = Engine.create(Engine.Backend.OPENGL)
     val renderer: Renderer = engine.createRenderer()
     val scene: Scene = engine.createScene()
     val view: View = engine.createView()
     private val cameraEntity: Int = EntityManager.get().create()
     val camera: Camera = engine.createCamera(cameraEntity)
 
+    /** Called once per frame, before rendering, with the elapsed seconds since the previous frame. */
+    var onFrame: ((deltaSeconds: Float) -> Unit)? = null
+
     private var swapChain: SwapChain? = null
     private var uiHelper: UiHelper? = null
     private var displayHelper: DisplayHelper? = null
     private val choreographer: Choreographer = Choreographer.getInstance()
+
+    private var aspect = 1.0
+    private var lastFrameNanos = 0L
+    private var running = false
     private var destroyed = false
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (destroyed) return
+            if (!running || destroyed) return
             choreographer.postFrameCallback(this)
+
+            val dt = if (lastFrameNanos == 0L) 0f
+            else ((frameTimeNanos - lastFrameNanos) / 1_000_000_000.0).toFloat().coerceIn(0f, 0.1f)
+            lastFrameNanos = frameTimeNanos
+            onFrame?.invoke(dt)
+
             val chain = swapChain ?: return
             if (renderer.beginFrame(chain, frameTimeNanos)) {
                 renderer.render(view)
@@ -58,21 +73,24 @@ class RenderEngine {
             clear = true
             clearColor = floatArrayOf(0.12f, 0.12f, 0.14f, 1.0f)
         }
-        camera.setProjection(45.0, 1.0, 0.1, 100.0, Camera.Fov.VERTICAL)
+        updateProjection()
     }
 
-    /** Connects the renderer to [surfaceView] and starts the frame loop. */
+    /** Connects the renderer to [surfaceView]. Surface create/destroy/resize are handled by [UiHelper]. */
     fun attachTo(surfaceView: SurfaceView) {
+        check(uiHelper == null) { "attachTo called twice" }
+        val display = DisplayHelper(surfaceView.context)
+        displayHelper = display
         val helper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
         helper.renderCallback = object : UiHelper.RendererCallback {
             override fun onNativeWindowChanged(surface: Surface) {
                 swapChain?.let { engine.destroySwapChain(it) }
                 swapChain = engine.createSwapChain(surface)
-                displayHelper?.attach(renderer, surfaceView.display)
+                display.attach(renderer, surfaceView.display)
             }
 
             override fun onDetachedFromSurface() {
-                displayHelper?.detach()
+                display.detach()
                 swapChain?.let {
                     engine.destroySwapChain(it)
                     engine.flushAndWait()
@@ -82,23 +100,36 @@ class RenderEngine {
 
             override fun onResized(width: Int, height: Int) {
                 view.viewport = Viewport(0, 0, width, height)
-                camera.setProjection(
-                    45.0, width.toDouble() / height.coerceAtLeast(1), 0.1, 100.0,
-                    Camera.Fov.VERTICAL,
-                )
+                aspect = width.toDouble() / height.coerceAtLeast(1)
+                updateProjection()
             }
         }
-        helper.attachTo(surfaceView)
         uiHelper = helper
-        displayHelper = DisplayHelper(surfaceView.context)
-        choreographer.postFrameCallback(frameCallback)
+        helper.attachTo(surfaceView)
     }
 
-    /** Stops rendering and releases every native resource. Idempotent. */
+    /** Starts rendering (idempotent). Call from the Activity's resume. */
+    fun resume() {
+        if (destroyed) return
+        if (!running) {
+            running = true
+            lastFrameNanos = 0L
+            choreographer.postFrameCallback(frameCallback)
+        }
+    }
+
+    /** Stops rendering (idempotent). Call from the Activity's pause. */
+    fun pause() {
+        running = false
+        choreographer.removeFrameCallback(frameCallback)
+    }
+
+    /** Stops rendering and releases every native resource owned here. Idempotent. */
     fun destroy() {
         if (destroyed) return
+        pause()
         destroyed = true
-        choreographer.removeFrameCallback(frameCallback)
+        onFrame = null
         uiHelper?.detach()
         displayHelper?.detach()
         swapChain?.let { engine.destroySwapChain(it) }
@@ -109,5 +140,9 @@ class RenderEngine {
         engine.destroyCameraComponent(cameraEntity)
         EntityManager.get().destroy(cameraEntity)
         engine.destroy()
+    }
+
+    private fun updateProjection() {
+        camera.setProjection(45.0, aspect, 0.05, 200.0, Camera.Fov.VERTICAL)
     }
 }
