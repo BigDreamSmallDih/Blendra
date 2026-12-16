@@ -1,0 +1,24 @@
+name: Inspect
+on:
+  push:
+    branches: [debug-inspect]
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Inspect filamat API
+        run: |
+          V=1.68.5
+          B=https://repo1.maven.org/maven2/com/google/android/filament
+          for a in filament-android filamat-android; do
+            curl -sfLO $B/$a/$V/$a-$V.aar && mkdir -p $a && (cd $a && unzip -qo ../$a-$V.aar && mkdir -p cls && unzip -qo classes.jar -d cls)
+          done
+          CP=filamat-android/cls:filament-android/cls
+          echo "== MaterialBuilder public API"; javap -p -cp $CP com.google.android.filament.filamat.MaterialBuilder | grep -E "public|static final" | grep -v native | head -90
+          echo "== nested"; ls filamat-android/cls/com/google/android/filament/filamat/
+          echo "== Optimization"; javap -cp $CP 'com.google.android.filament.filamat.MaterialBuilder$Optimization' | head
+          echo "== build() bytecode"; javap -p -c -cp $CP com.google.android.filament.filamat.MaterialBuilder | grep -A14 "MaterialPackage build();"
+          echo "== MaterialPackage"; javap -p -cp $CP com.google.android.filament.filamat.MaterialPackage
+          echo "== Viewport"; javap -cp $CP com.google.android.filament.Viewport | head -12
