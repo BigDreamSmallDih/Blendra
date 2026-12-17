@@ -1,0 +1,140 @@
+import { test, after, before } from "node:test";
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { WebSocket } from "ws";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { createApp, loadConfig } from "../src/server.js";
+
+const MCP_TOKEN = "m".repeat(32);
+const DEVICE_TOKEN = "d".repeat(32);
+const app = createApp({ mcpToken: MCP_TOKEN, deviceToken: DEVICE_TOKEN });
+let base = "";
+
+before(async () => {
+  await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
+  base = `127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+});
+after(() => app.close());
+
+async function client(token = MCP_TOKEN): Promise<Client> {
+  const c = new Client({ name: "test", version: "1" });
+  await c.connect(
+    new StreamableHTTPClientTransport(new URL(`http://${base}/mcp`), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  return c;
+}
+
+/** A fake Blendra app: answers each command with `reply(tool, args)`. */
+async function fakeDevice(reply: (tool: string, args: any) => object | Promise<object>): Promise<WebSocket> {
+  const ws = new WebSocket(`ws://${base}/device`, { headers: { Authorization: `Bearer ${DEVICE_TOKEN}` } });
+  await new Promise((res, rej) => { ws.once("open", res); ws.once("error", rej); });
+  ws.on("message", async (d) => {
+    const m = JSON.parse(d.toString());
+    const r = await reply(m.tool, m.args);
+    ws.send(JSON.stringify({ type: "result", id: m.id, ...r }));
+  });
+  return ws;
+}
+
+const text = (r: any) => r.content.find((c: any) => c.type === "text").text as string;
+
+test("config needs two different long tokens", () => {
+  assert.throws(() => loadConfig({}));
+  assert.throws(() => loadConfig({ MCP_TOKEN: "a".repeat(30), DEVICE_TOKEN: "a".repeat(30) }));
+  assert.doesNotThrow(() => loadConfig({ MCP_TOKEN: "a".repeat(30), DEVICE_TOKEN: "b".repeat(30) }));
+});
+
+test("healthz is open, /mcp needs the token", async () => {
+  assert.equal((await fetch(`http://${base}/healthz`)).status, 200);
+  const r = await fetch(`http://${base}/mcp`, { method: "POST", body: "{}" });
+  assert.equal(r.status, 401);
+  const wrong = await fetch(`http://${base}/mcp`, { method: "POST", headers: { Authorization: "Bearer nope" }, body: "{}" });
+  assert.equal(wrong.status, 401);
+});
+
+test("the device socket rejects a wrong token (and the MCP token)", async () => {
+  for (const token of ["wrong", MCP_TOKEN]) {
+    const ws = new WebSocket(`ws://${base}/device`, { headers: { Authorization: `Bearer ${token}` } });
+    await new Promise<void>((res) => { ws.once("error", () => res()); ws.once("open", () => { ws.close(); assert.fail("accepted"); }); });
+  }
+});
+
+test("lists exactly the allow-listed tools", async () => {
+  const c = await client();
+  const names = (await c.listTools()).tools.map((t) => t.name).sort();
+  assert.deepEqual(names, ["create_object", "delete_object", "export_scene", "inspect_scene", "transform_object"]);
+  await c.close();
+});
+
+test("without the app connected, tools fail with a clear error", async () => {
+  const c = await client();
+  const r: any = await c.callTool({ name: "inspect_scene", arguments: {} });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /not connected/);
+  await c.close();
+});
+
+test("a command goes to the app and its answer comes back", async () => {
+  const seen: any[] = [];
+  const ws = await fakeDevice((tool, args) => { seen.push({ tool, args }); return { ok: true, result: { created: { id: 1 } } }; });
+  const c = await client();
+  const r: any = await c.callTool({ name: "create_object", arguments: { kind: "sphere", position: [1, 2, 3] } });
+  assert.deepEqual(JSON.parse(text(r)), { created: { id: 1 } });
+  assert.deepEqual(seen, [{ tool: "create_object", args: { kind: "sphere", position: [1, 2, 3] } }]);
+  await c.close(); ws.close();
+});
+
+test("the app can refuse a command", async () => {
+  const ws = await fakeDevice(() => ({ ok: false, error: "no object with id 9" }));
+  const c = await client();
+  const r: any = await c.callTool({ name: "delete_object", arguments: { id: 9 } });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /no object with id 9/);
+  await c.close(); ws.close();
+});
+
+test("invalid arguments never reach the app", async () => {
+  let calls = 0;
+  const ws = await fakeDevice(() => { calls++; return { ok: true, result: {} }; });
+  const c = await client();
+  for (const [name, args] of [
+    ["create_object", { kind: "teapot" }],
+    ["create_object", { kind: "cube", position: [5000, 0, 0] }],
+    ["transform_object", { id: 0, position: [0, 0, 0] }],
+    ["delete_object", { id: "1" }],
+  ] as const) {
+    let failed = false;
+    try { const r: any = await c.callTool({ name, arguments: args as any }); failed = r.isError === true; } catch { failed = true; }
+    assert.ok(failed, `${name} ${JSON.stringify(args)} should be rejected`);
+  }
+  await assert.rejects(c.callTool({ name: "run_shell", arguments: { cmd: "ls" } }).then((r: any) => { if (r.isError) throw new Error("rejected"); }));
+  assert.equal(calls, 0);
+  await c.close(); ws.close();
+});
+
+test("export_scene returns the GLB as a resource", async () => {
+  const ws = await fakeDevice(() => ({ ok: true, result: { format: "glb", bytes: 3, base64: "AQID" } }));
+  const c = await client();
+  const r: any = await c.callTool({ name: "export_scene", arguments: {} });
+  const res = r.content.find((x: any) => x.type === "resource").resource;
+  assert.equal(res.mimeType, "model/gltf-binary");
+  assert.equal(res.blob, "AQID");
+  await c.close(); ws.close();
+});
+
+test("a second app connection replaces the first and cancels its pending commands", async () => {
+  const first = await fakeDevice(() => new Promise(() => {})); // never answers
+  const c = await client();
+  const pending: any = c.callTool({ name: "inspect_scene", arguments: {} });
+  await new Promise((r) => setTimeout(r, 100));
+  const second = await fakeDevice(() => ({ ok: true, result: { objects: [] } }));
+  const r1: any = await pending;
+  assert.equal(r1.isError, true);
+  assert.match(text(r1), /cancelled/);
+  const r2: any = await c.callTool({ name: "inspect_scene", arguments: {} });
+  assert.deepEqual(JSON.parse(text(r2)), { objects: [] });
+  await c.close(); first.close(); second.close();
+});

@@ -1,4 +1,8 @@
-// Intentionally empty. The MCP server (protocol handler, tool registry,
-// authentication, device connection manager, command validation) is a later
-// task. See docs/architecture.md and mcp-server/README.md.
-export {};
+import { createApp, loadConfig } from "./server.js";
+
+const config = loadConfig(process.env);
+const port = Number(process.env.PORT ?? 8080);
+const { server } = createApp(config);
+server.listen(port, "0.0.0.0", () => {
+  console.log(`Blendra MCP server listening on :${port}`);
+});

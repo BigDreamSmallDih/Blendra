@@ -56,3 +56,4 @@ jobs:
           cache-dependency-path: mcp-server/package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: npm test
