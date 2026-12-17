@@ -1,25 +1,30 @@
-# 0005 - MCP architecture (Fly.io relay)
+# 0005 - MCP architecture (Cloudflare Workers relay)
 
 ## Status
 Accepted. Implemented: command validation and execution in the app (`app/.../mcp`) and the relay server
-(`mcp-server`, tested end to end with a fake app). Not built yet: the WebSocket client, pairing screen and
+(`mcp-server`, tested end to end with a fake app, on Node and on a local workerd). Not built yet: the WebSocket client, pairing screen and
 delete confirmation dialog in the app.
 
 ## Context
 Claude should be able to model through MCP. The server needs a public HTTPS address, and the phone must
 not accept inbound connections.
 
-Vercel was considered first. Its functions are serverless: no WebSocket and no shared memory, so a
-relay there would need long-polling plus Redis and adds 1-2 s of latency per command. The project owner
-chose Fly.io instead, which runs a normal long-lived Node process.
+Hosting options considered:
+- **Vercel**: serverless, no WebSocket and no shared memory; a relay would need long-polling plus Redis and
+  adds 1-2 s per command.
+- **Fly.io** and **Render**: normal long-lived Node processes, but both ask for a credit card, which the project
+  owner does not have.
+- **Cloudflare Workers + Durable Objects**: free plan, no card, WebSocket support, no idle sleep. Chosen.
 
 ## Decision
-1. **Server**: TypeScript on Node 22 in a Docker image, one machine on Fly.io (`mcp-server/fly.toml`).
-   Exactly one machine, because the link to the app is one in-memory WebSocket.
+1. **Server**: TypeScript. A Worker routes requests; one Durable Object (`DeviceRelay`) holds the app's
+   WebSocket (hibernation API) and matches commands with results, so every request reaches the same
+   connection. The tool code (`tools.ts`) is shared with a plain Node server (`index.ts`, Dockerfile) used for
+   local development and tests.
 2. **Claude side**: MCP Streamable HTTP at `/mcp`, stateless, `Authorization: Bearer MCP_TOKEN`.
 3. **App side**: the app opens an authenticated outbound WebSocket to `/device` (`Bearer DEVICE_TOKEN`).
    Nothing listens on the phone. One app at a time; a new connection replaces the old one and cancels
-   its pending commands. Ping every 20 s to detect dead links.
+   its pending commands. The app sends the text `ping` (auto-answered with `pong` without waking the object) to keep the link alive.
 4. **Two separate secrets**, each at least 24 characters; the server refuses to start otherwise. The MCP
    token cannot open the device socket and vice versa.
 5. **Tools** (allow-list): `create_object`, `transform_object`, `delete_object`, `inspect_scene`,

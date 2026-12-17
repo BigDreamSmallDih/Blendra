@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { DeviceError, type DeviceHub } from "./device.js";
+import { DeviceError, type DeviceCaller } from "./device.js";
 
 // These limits mirror app/.../mcp/CommandLimits.kt. The app enforces them again.
 const pos = z.number().min(-1000).max(1000);
@@ -23,7 +23,7 @@ type ToolResult = {
 const fail = (message: string): ToolResult => ({ content: [{ type: "text", text: message }], isError: true });
 const ok = (value: unknown): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 
-async function run(hub: DeviceHub, tool: string, args: unknown, timeoutMs: number): Promise<ToolResult> {
+async function run(hub: DeviceCaller, tool: string, args: unknown, timeoutMs: number): Promise<ToolResult> {
   try {
     return ok(await hub.call(tool, args, timeoutMs));
   } catch (e) {
@@ -32,7 +32,7 @@ async function run(hub: DeviceHub, tool: string, args: unknown, timeoutMs: numbe
 }
 
 /** Registers the closed set of Blendra tools. There is deliberately no tool for files or commands. */
-export function registerTools(server: McpServer, hub: DeviceHub): void {
+export function registerTools(server: McpServer, hub: DeviceCaller): void {
   server.tool(
     "create_object",
     "Add a primitive (cube, sphere or cylinder) to the scene. Y is up. A unit primitive is 1 unit across; position is in scene units.",

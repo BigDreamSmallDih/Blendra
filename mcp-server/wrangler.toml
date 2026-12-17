@@ -1,0 +1,14 @@
+# Cloudflare Workers deployment (free plan, no credit card).
+# Secrets are NOT stored here: `npx wrangler secret put MCP_TOKEN` and `... DEVICE_TOKEN`.
+name = "blendra-mcp"
+main = "src/worker.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "DeviceRelay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DeviceRelay"]

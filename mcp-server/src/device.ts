@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 
+/** Anything that can deliver a command to the app and return its answer. */
+export interface DeviceCaller {
+  call(tool: string, args: unknown, timeoutMs: number): Promise<unknown>;
+}
+
 /** Raised when a command cannot be delivered or answered; the message is safe to show to the client. */
 export class DeviceError extends Error {}
 
@@ -20,7 +25,7 @@ interface Pending {
  * The app validates every command again; the relay is only a transport.
  * Only one app is connected at a time: a new connection replaces the old one.
  */
-export class DeviceHub {
+export class DeviceHub implements DeviceCaller {
   private socket: WebSocket | null = null;
   private pending = new Map<string, Pending>();
 

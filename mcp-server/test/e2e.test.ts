@@ -8,14 +8,17 @@ import { createApp, loadConfig } from "../src/server.js";
 
 const MCP_TOKEN = "m".repeat(32);
 const DEVICE_TOKEN = "d".repeat(32);
-const app = createApp({ mcpToken: MCP_TOKEN, deviceToken: DEVICE_TOKEN });
-let base = "";
+// With E2E_BASE (host:port) the same tests run against an already running server, e.g. `wrangler dev`.
+const external = process.env.E2E_BASE;
+const app = external ? null : createApp({ mcpToken: MCP_TOKEN, deviceToken: DEVICE_TOKEN });
+let base = external ?? "";
 
 before(async () => {
+  if (!app) return;
   await new Promise<void>((r) => app.server.listen(0, "127.0.0.1", r));
   base = `127.0.0.1:${(app.server.address() as AddressInfo).port}`;
 });
-after(() => app.close());
+after(() => app?.close());
 
 async function client(token = MCP_TOKEN): Promise<Client> {
   const c = new Client({ name: "test", version: "1" });
