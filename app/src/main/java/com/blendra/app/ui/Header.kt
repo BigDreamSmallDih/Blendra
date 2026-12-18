@@ -50,7 +50,9 @@ fun Header(
     onFrameSelected: () -> Unit,
     onToggleGrid: () -> Unit,
     onTogglePanel: () -> Unit,
+    onSettings: () -> Unit,
 ) {
+    val s = LocalStrings.current
     Row(
         Modifier.fillMaxWidth().height(30.dp).background(BlenderColors.Header),
         verticalAlignment = Alignment.CenterVertically,
@@ -58,36 +60,37 @@ fun Header(
         Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
             Text("Blendra", color = BlenderColors.Text, fontSize = 12.sp)
         }
-        MenuButton("File") { close ->
-            Item("Open Project…") { onOpenProject(); close() }
-            Item("Save Project…") { onSaveProject(); close() }
-            Item("Export GLB…") { onExportGlb(); close() }
+        MenuButton(s.file) { close ->
+            Item(s.openProject) { onOpenProject(); close() }
+            Item(s.saveProject) { onSaveProject(); close() }
+            Item(s.exportGlb) { onExportGlb(); close() }
+            Item(s.settings) { onSettings(); close() }
         }
-        MenuButton("Edit") { close ->
-            Item("Undo", enabled = canUndo) { onUndo(); close() }
-            Item("Redo", enabled = canRedo) { onRedo(); close() }
+        MenuButton(s.edit) { close ->
+            Item(s.undo, enabled = canUndo) { onUndo(); close() }
+            Item(s.redo, enabled = canRedo) { onRedo(); close() }
         }
-        MenuButton("View") { close ->
-            Item("Reset View") { onResetView(); close() }
-            Item("Frame Selected") { onFrameSelected(); close() }
-            Item(check(showGrid, "Grid")) { onToggleGrid(); close() }
-            Item(check(showPanel, "Side Panel")) { onTogglePanel(); close() }
+        MenuButton(s.view) { close ->
+            Item(s.resetView) { onResetView(); close() }
+            Item(s.frameSelected) { onFrameSelected(); close() }
+            Item(check(showGrid, s.grid)) { onToggleGrid(); close() }
+            Item(check(showPanel, s.sidePanel)) { onTogglePanel(); close() }
         }
-        MenuButton("Select") { close ->
-            Item("None", enabled = hasSelection) { onSelectNone(); close() }
+        MenuButton(s.select) { close ->
+            Item(s.none, enabled = hasSelection) { onSelectNone(); close() }
         }
-        MenuButton("Add") { close ->
-            Item("Cube") { onAdd(ObjectKind.CUBE); close() }
-            Item("Sphere") { onAdd(ObjectKind.SPHERE); close() }
-            Item("Cylinder") { onAdd(ObjectKind.CYLINDER); close() }
+        MenuButton(s.add) { close ->
+            Item(s.cube) { onAdd(ObjectKind.CUBE); close() }
+            Item(s.sphere) { onAdd(ObjectKind.SPHERE); close() }
+            Item(s.cylinder) { onAdd(ObjectKind.CYLINDER); close() }
         }
-        MenuButton("Object") { close ->
-            Item("Duplicate", enabled = hasSelection) { onDuplicate(); close() }
-            Item("Delete", enabled = hasSelection) { onDelete(); close() }
+        MenuButton(s.objectMenu) { close ->
+            Item(s.duplicate, enabled = hasSelection) { onDuplicate(); close() }
+            Item(s.delete, enabled = hasSelection) { onDelete(); close() }
         }
         Box(Modifier.fillMaxHeight().clickable(onClick = onClaude).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
             Text(
-                if (claudeStatus == RelayClient.Status.Connected) "Claude ●" else "Claude",
+                if (claudeStatus == RelayClient.Status.Connected) "${s.mcp} ●" else s.mcp,
                 color = if (claudeStatus == RelayClient.Status.Connected) BlenderColors.Text else BlenderColors.TextDim,
                 fontSize = 12.sp,
             )
@@ -96,7 +99,7 @@ fun Header(
         HeaderIcon(IconKind.UNDO, canUndo, onUndo)
         HeaderIcon(IconKind.REDO, canRedo, onRedo)
         Spacer(Modifier.width(8.dp))
-        Text("Object Mode", color = BlenderColors.TextDim, fontSize = 12.sp)
+        Text(s.objectMode, color = BlenderColors.TextDim, fontSize = 12.sp)
         Box(
             Modifier.padding(horizontal = 6.dp).size(26.dp).clickable(onClick = onTogglePanel),
             contentAlignment = Alignment.Center,

@@ -21,11 +21,11 @@ import com.blendra.app.mcp.RelayClient
 import com.blendra.app.mcp.RelaySettings
 
 /** Human readable connection state for the dialog and header. */
-fun statusText(s: RelayClient.Status): String = when (s) {
-    RelayClient.Status.Off -> "Not connected"
-    RelayClient.Status.Connecting -> "Connecting..."
-    RelayClient.Status.Connected -> "Connected"
-    is RelayClient.Status.Retrying -> "Retrying: ${s.reason}"
+fun statusText(s: RelayClient.Status, t: Strings): String = when (s) {
+    RelayClient.Status.Off -> t.notConnected
+    RelayClient.Status.Connecting -> t.connecting
+    RelayClient.Status.Connected -> t.connected
+    is RelayClient.Status.Retrying -> t.retryingWith(s.reason)
 }
 
 /** Address + token of the relay server and a connect / disconnect button. */
@@ -40,21 +40,22 @@ fun ClaudeConnectionDialog(
 ) {
     var url by remember { mutableStateOf(initialUrl) }
     var token by remember { mutableStateOf(initialToken) }
+    val t = LocalStrings.current
     val urlError = if (url.isBlank()) null else RelaySettings.validateUrl(url)
     val active = status != RelayClient.Status.Off
     val canConnect = url.isNotBlank() && urlError == null && token.trim().length >= 24
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Connect Claude", fontSize = 16.sp) },
+        title = { Text(t.mcpTitle, fontSize = 16.sp) },
         text = {
             Column {
-                Text(statusText(status), fontSize = 13.sp)
+                Text(statusText(status, t), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("Server address (wss://...)") },
+                    label = { Text(t.serverAddress) },
                     singleLine = true,
                     isError = urlError != null,
                     supportingText = { urlError?.let { Text(it) } },
@@ -64,35 +65,35 @@ fun ClaudeConnectionDialog(
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it },
-                    label = { Text("Device token") },
+                    label = { Text(t.deviceToken) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     enabled = !active,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Claude can add, move and delete objects while this is on. Deleting always asks you first, " +
-                        "and every change can be undone. It works only while the app is open.",
+                    t.mcpInfo,
                     fontSize = 12.sp,
                 )
             }
         },
         confirmButton = {
-            if (active) TextButton(onClick = onDisconnect) { Text("Disconnect") }
-            else TextButton(onClick = { onConnect(url.trim(), token.trim()) }, enabled = canConnect) { Text("Connect") }
+            if (active) TextButton(onClick = onDisconnect) { Text(t.disconnect) }
+            else TextButton(onClick = { onConnect(url.trim(), token.trim()) }, enabled = canConnect) { Text(t.connect) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
     )
 }
 
 /** Asks whether Claude may do something destructive. */
 @Composable
 fun ClaudeConfirmDialog(prompt: String, onAnswer: (Boolean) -> Unit) {
+    val t = LocalStrings.current
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
-        title = { Text("Claude asks", fontSize = 16.sp) },
+        title = { Text(t.mcpAsks, fontSize = 16.sp) },
         text = { Text(prompt, fontSize = 13.sp) },
-        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text("Allow") } },
-        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("Deny") } },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(t.allow) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(t.deny) } },
     )
 }

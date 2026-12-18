@@ -26,6 +26,8 @@ private sealed interface StartupState {
 fun BlendraApp() {
     val context = LocalContext.current.applicationContext
     var state by remember { mutableStateOf<StartupState>(StartupState.Loading(0)) }
+    val settings = remember { AppSettings(context) }
+    var language by remember { mutableStateOf(settings.language) }
 
     LaunchedEffect(Unit) {
         val main = Handler(Looper.getMainLooper())
@@ -43,9 +45,11 @@ fun BlendraApp() {
         }, "blendra-materials").start()
     }
 
-    when (val s = state) {
-        is StartupState.Loading -> LoadingScreen(s.percent)
-        is StartupState.Failed -> StartupError(s.message)
-        is StartupState.Ready -> EditorScreen(s.binaries)
+    androidx.compose.runtime.CompositionLocalProvider(LocalStrings provides stringsFor(language)) {
+        when (val s = state) {
+            is StartupState.Loading -> LoadingScreen(s.percent)
+            is StartupState.Failed -> StartupError(s.message)
+            is StartupState.Ready -> EditorScreen(s.binaries, settings, language) { language = it; settings.language = it }
+        }
     }
 }

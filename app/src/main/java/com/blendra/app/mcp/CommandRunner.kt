@@ -44,7 +44,7 @@ class CommandRunner(private val scene: SceneControl) {
         data class Success(val json: String) : Outcome
         data class Failure(val message: String) : Outcome
         /** Show [prompt] to the user; run [onConfirm] if they accept, report a refusal otherwise. */
-        class NeedsConfirmation(val prompt: String, val onConfirm: () -> Outcome) : Outcome
+        class NeedsConfirmation(val prompt: String, val subject: String, val onConfirm: () -> Outcome) : Outcome
         /** The answer is not ready yet: [start] must call its callback exactly once. */
         class Deferred(val start: (done: (Outcome) -> Unit) -> Unit) : Outcome
     }
@@ -94,7 +94,7 @@ class CommandRunner(private val scene: SceneControl) {
 
     private fun delete(c: Command.DeleteObject): Outcome {
         val obj = find(c.id) ?: return noObject(c.id)
-        return Outcome.NeedsConfirmation("Claude wants to delete \"${obj.name}\".") {
+        return Outcome.NeedsConfirmation("MCP wants to delete \"${obj.name}\".", obj.name) {
             if (scene.delete(c.id)) Outcome.Success("{\"deleted\":${c.id}}") else Outcome.Failure("object ${c.id} no longer exists")
         }
     }

@@ -64,7 +64,7 @@ fun SidePanel(
         Box(Modifier.fillMaxWidth().height(1.dp).background(BlenderColors.Border))
         val selected = scene.selected
         if (selected == null) {
-            Text("No active object", color = BlenderColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+            Text(LocalStrings.current.noActiveObject, color = BlenderColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
         } else {
             Properties(selected, onRename, onStep, onEdit, onMaterial)
         }
@@ -74,8 +74,8 @@ fun SidePanel(
 @Composable
 private fun Outliner(scene: SceneSnapshot, onSelect: (Int) -> Unit, onToggleVisible: (Int, Boolean) -> Unit) {
     Column(Modifier.fillMaxWidth().background(BlenderColors.PanelAlt)) {
-        Text("Scene Collection", color = BlenderColors.Text, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp))
-        Text("Collection", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(start = 20.dp, bottom = 2.dp))
+        Text(LocalStrings.current.sceneCollection, color = BlenderColors.Text, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp))
+        Text(LocalStrings.current.collection, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(start = 20.dp, bottom = 2.dp))
         LazyColumn(Modifier.heightIn(max = 96.dp)) {
             items(scene.objects, key = { it.id }) { obj ->
                 val isSelected = obj.id == scene.selectedId
@@ -137,7 +137,7 @@ private fun Properties(
         )
         MaterialSection(obj.material) { onMaterial(obj.id, it) }
         TransformMode.values().forEach { mode ->
-            Text(fieldTitle(mode), color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            Text(fieldTitle(mode, LocalStrings.current), color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
             for (axis in 0..2) {
                 Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("XYZ"[axis].toString(), color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.width(16.dp))
@@ -161,7 +161,7 @@ private val PALETTE = listOf(
 /** Colour swatches plus roughness and metallic steppers. */
 @Composable
 private fun MaterialSection(material: ObjectMaterial, onChange: (ObjectMaterial) -> Unit) {
-    Text("Material", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+    Text(LocalStrings.current.material, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
     val current = material.hex()
     PALETTE.chunked(6).forEach { row ->
         Row(Modifier.padding(bottom = 4.dp)) {
@@ -182,7 +182,7 @@ private fun MaterialSection(material: ObjectMaterial, onChange: (ObjectMaterial)
     Text(current, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
     fun step(v: Float, dir: Int) = (Math.round((v + dir * 0.1f) * 10f) / 10f).coerceIn(0f, 1f)
     Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Rough", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.width(44.dp))
+        Text(LocalStrings.current.rough, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.width(44.dp))
         NumberField(
             text = String.format(Locale.US, "%.1f", material.roughness),
             onMinus = { onChange(material.copy(roughness = step(material.roughness, -1))) },
@@ -191,7 +191,7 @@ private fun MaterialSection(material: ObjectMaterial, onChange: (ObjectMaterial)
         )
     }
     Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Metal", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.width(44.dp))
+        Text(LocalStrings.current.metal, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.width(44.dp))
         NumberField(
             text = String.format(Locale.US, "%.1f", material.metallic),
             onMinus = { onChange(material.copy(metallic = step(material.metallic, -1))) },

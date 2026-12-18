@@ -65,7 +65,8 @@ private data class EditTarget(val mode: TransformMode, val axis: Int)
  * outliner + properties panel on the right.
  */
 @Composable
-fun EditorScreen(binaries: MaterialBinaries) {
+fun EditorScreen(binaries: MaterialBinaries, settings: AppSettings, language: Language, onLanguage: (Language) -> Unit) {
+    val str = LocalStrings.current
     var session by remember { mutableStateOf<ViewportSession?>(null) }
     var scene by remember { mutableStateOf(SceneSnapshot(emptyList(), null)) }
     var view by remember { mutableStateOf<ViewInfo?>(null) }
@@ -79,6 +80,9 @@ fun EditorScreen(binaries: MaterialBinaries) {
     val scope = rememberCoroutineScope()
     var pendingOpen by remember { mutableStateOf<Uri?>(null) }
     var autosave by remember { mutableStateOf<Autosave?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showModo by remember { mutableStateOf(settings.showModo) }
+    val modoEvents = remember { kotlinx.coroutines.channels.Channel<com.blendra.app.viewport.RemoteActivity>(32, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -96,7 +100,7 @@ fun EditorScreen(binaries: MaterialBinaries) {
     val asks = remember { mutableStateListOf<Ask>() }
     val relayHandler = remember(session) {
         session?.let { s ->
-            RelayHandler(CommandRunner(s.remoteControl)) { prompt, answer -> asks.add(Ask(prompt, answer)) }
+            RelayHandler(CommandRunner(s.remoteControl)) { subject, answer -> asks.add(Ask(subject, answer)) }
         }
     }
     val currentHandler by rememberUpdatedState(relayHandler)
@@ -118,14 +122,14 @@ fun EditorScreen(binaries: MaterialBinaries) {
             val bytes = readLimited(context, uri, ProjectFile.MAX_BYTES)
             val s = session
             if (bytes == null || s == null) {
-                toast(context, "Could not read that file (or it is too large)")
+                toast(context, str.fileUnreadable)
                 return@launch
             }
             try {
                 val n = s.loadProject(String(bytes, Charsets.UTF_8))
-                toast(context, "Opened project ($n objects)")
+                toast(context, str.openedProject(n))
             } catch (e: ProjectFile.ProjectFormatException) {
-                toast(context, "Cannot open: ${e.message}")
+                toast(context, "${str.cannotOpen}: ${e.message}")
             }
         }
     }
@@ -141,7 +145,7 @@ fun EditorScreen(binaries: MaterialBinaries) {
         if (uri != null && text != null) {
             scope.launch {
                 val ok = writeTo(context, uri, text.toByteArray(Charsets.UTF_8))
-                toast(context, if (ok) "Project saved" else "Could not save the project")
+                toast(context, if (ok) str.projectSaved else str.saveFailed)
             }
         }
     }
@@ -150,7 +154,7 @@ fun EditorScreen(binaries: MaterialBinaries) {
         if (uri != null && bytes != null) {
             scope.launch {
                 val ok = writeTo(context, uri, bytes)
-                toast(context, if (ok) "Exported GLB" else "Could not export the GLB")
+                toast(context, if (ok) str.glbExported else str.glbFailed)
             }
         }
     }
@@ -176,8 +180,9 @@ fun EditorScreen(binaries: MaterialBinaries) {
             onSaveProject = { saveLauncher.launch("Untitled.blendra.json") },
             claudeStatus = claudeStatus,
             onClaude = { showClaude = true },
+            onSettings = { showSettings = true },
             onExportGlb = {
-                if (scene.objects.none { it.visible }) toast(context, "Nothing visible to export")
+                if (scene.objects.none { it.visible }) toast(context, str.nothingToExport)
                 else glbLauncher.launch("Untitled.glb")
             },
             showGrid = showGrid,
@@ -210,8 +215,12 @@ fun EditorScreen(binaries: MaterialBinaries) {
                             autosave = null
                         }
                         s?.setOnViewChanged { view = it }
+                        s?.setOnRemoteActivity { modoEvents.trySend(it) }
                     },
                 )
+                if (showModo && claudeStatus == RelayClient.Status.Connected) {
+                    ModoOverlay(modoEvents, Modifier.fillMaxSize())
+                }
                 ViewportInfo(selectedName = selected?.name, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
                 GizmoOverlay(view?.gizmo)
                 view?.let { info ->
@@ -241,10 +250,20 @@ fun EditorScreen(binaries: MaterialBinaries) {
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete ${selected?.name ?: "object"}?", fontSize = 16.sp) },
-            text = { Text("You can bring it back with Edit > Undo.", fontSize = 13.sp) },
-            confirmButton = { TextButton(onClick = { session?.deleteSelected(); confirmDelete = false }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            title = { Text(str.deleteTitle(selected?.name ?: str.objectMenu), fontSize = 16.sp) },
+            text = { Text(str.deleteBody, fontSize = 13.sp) },
+            confirmButton = { TextButton(onClick = { session?.deleteSelected(); confirmDelete = false }) { Text(str.delete) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str.cancel) } },
+        )
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            language = language,
+            showModo = showModo,
+            onLanguage = onLanguage,
+            onShowModo = { showModo = it; settings.showModo = it },
+            onDismiss = { showSettings = false },
         )
     }
 
@@ -269,7 +288,7 @@ fun EditorScreen(binaries: MaterialBinaries) {
     }
 
     asks.firstOrNull()?.let { ask ->
-        ClaudeConfirmDialog(ask.prompt) { accepted ->
+        ClaudeConfirmDialog(str.mcpDeletePrompt(ask.prompt)) { accepted ->
             asks.remove(ask)
             ask.answer(accepted)
         }
@@ -278,17 +297,17 @@ fun EditorScreen(binaries: MaterialBinaries) {
     pendingOpen?.let { uri ->
         AlertDialog(
             onDismissRequest = { pendingOpen = null },
-            title = { Text("Open project?", fontSize = 16.sp) },
-            text = { Text("This replaces the current scene. Unsaved changes are lost.", fontSize = 13.sp) },
-            confirmButton = { TextButton(onClick = { pendingOpen = null; openProject(uri) }) { Text("Open") } },
-            dismissButton = { TextButton(onClick = { pendingOpen = null }) { Text("Cancel") } },
+            title = { Text(str.openProjectTitle, fontSize = 16.sp) },
+            text = { Text(str.openProjectBody, fontSize = 13.sp) },
+            confirmButton = { TextButton(onClick = { pendingOpen = null; openProject(uri) }) { Text(str.open) } },
+            dismissButton = { TextButton(onClick = { pendingOpen = null }) { Text(str.cancel) } },
         )
     }
 
     val target = editing
     if (target != null && selected != null) {
         NumberDialog(
-            title = "${fieldTitle(target.mode)} ${"XYZ"[target.axis]}",
+            title = "${fieldTitle(target.mode, str)} ${"XYZ"[target.axis]}",
             initial = TransformEditor.value(selected.transform, target.mode, target.axis),
             onConfirm = { value ->
                 session?.setTransform(selected.id, TransformEditor.set(selected.transform, target.mode, target.axis, value))
@@ -325,10 +344,10 @@ private suspend fun readLimited(context: Context, uri: Uri, max: Int): ByteArray
     }.getOrNull()
 }
 
-internal fun fieldTitle(mode: TransformMode) = when (mode) {
-    TransformMode.MOVE -> "Location"
-    TransformMode.ROTATE -> "Rotation"
-    TransformMode.SCALE -> "Scale"
+internal fun fieldTitle(mode: TransformMode, s: Strings) = when (mode) {
+    TransformMode.MOVE -> s.location
+    TransformMode.ROTATE -> s.rotation
+    TransformMode.SCALE -> s.scale
 }
 
 @Composable
@@ -347,7 +366,7 @@ private fun NumberDialog(title: String, initial: Float, onConfirm: (Float) -> Un
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
         },
-        confirmButton = { TextButton(onClick = { parsed?.let(onConfirm) }, enabled = parsed != null) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { parsed?.let(onConfirm) }, enabled = parsed != null) { Text(LocalStrings.current.ok) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(LocalStrings.current.cancel) } },
     )
 }

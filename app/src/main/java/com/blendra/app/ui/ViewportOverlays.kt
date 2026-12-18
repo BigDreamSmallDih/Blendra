@@ -36,9 +36,9 @@ private val AxisColors = listOf(BlenderColors.AxisX, BlenderColors.AxisY, Blende
 @Composable
 fun ViewportInfo(selectedName: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text("User Perspective", color = BlenderColors.Text.copy(alpha = 0.9f), fontSize = 11.sp)
+        Text(LocalStrings.current.userPerspective, color = BlenderColors.Text.copy(alpha = 0.9f), fontSize = 11.sp)
         Text(
-            if (selectedName != null) "Collection | $selectedName" else "Collection",
+            if (selectedName != null) "${LocalStrings.current.collection} | $selectedName" else LocalStrings.current.collection,
             color = BlenderColors.Text.copy(alpha = 0.9f),
             fontSize = 11.sp,
         )

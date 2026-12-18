@@ -89,6 +89,16 @@ class ViewportSession(binaries: MaterialBinaries) {
     }
 
     private var sceneCallback: ((SceneSnapshot) -> Unit)? = null
+    private var activityCallback: ((RemoteActivity) -> Unit)? = null
+
+    /** Reports what an AI client does through MCP (for the mascot). Pass null to stop. */
+    fun setOnRemoteActivity(callback: ((RemoteActivity) -> Unit)?) { activityCallback = callback }
+
+    private fun announce(verb: RemoteVerb, obj: SceneObject?) {
+        val cb = activityCallback ?: return
+        val p = obj?.let { projection()?.project(it.transform.position) }
+        cb(RemoteActivity(verb, obj?.name, obj?.kind, p?.x, p?.y))
+    }
 
     private var sceneListener: SceneListener? = null
     private var onViewChanged: ((ViewInfo) -> Unit)? = null
@@ -311,11 +321,14 @@ class ViewportSession(binaries: MaterialBinaries) {
             val obj = session.objects.create(kind, transform, name, surface = material)
             sceneManager.select(obj.id)
             record(AddObject(obj.toSpec()))
+            announce(RemoteVerb.CREATE, obj)
             return obj
         }
 
         override fun delete(id: Int): Boolean {
-            val spec = sceneManager[id]?.toSpec() ?: return false
+            val before = sceneManager[id] ?: return false
+            val spec = before.toSpec()
+            announce(RemoteVerb.DELETE, before)
             if (!session.objects.remove(id)) return false
             record(DeleteObject(spec))
             return true
@@ -324,12 +337,14 @@ class ViewportSession(binaries: MaterialBinaries) {
         override fun setTransform(id: Int, transform: Transform): Boolean {
             if (sceneManager[id] == null) return false
             session.setTransform(id, transform)
+            announce(RemoteVerb.MOVE, sceneManager[id])
             return true
         }
 
         override fun setMaterial(id: Int, material: ObjectMaterial): Boolean {
             if (sceneManager[id] == null) return false
             session.setMaterial(id, material)
+            announce(RemoteVerb.PAINT, sceneManager[id])
             return true
         }
 
@@ -337,16 +352,18 @@ class ViewportSession(binaries: MaterialBinaries) {
             if (sceneManager[id] == null) return false
             session.objects.reserveName(name)
             session.rename(id, name)
+            announce(RemoteVerb.OTHER, sceneManager[id])
             return true
         }
 
         override fun setVisible(id: Int, visible: Boolean): Boolean {
             if (sceneManager[id] == null) return false
             session.setVisible(id, visible)
+            announce(RemoteVerb.OTHER, sceneManager[id])
             return true
         }
 
-        override fun duplicate(id: Int): SceneObject? = session.duplicateObject(id)
+        override fun duplicate(id: Int): SceneObject? = session.duplicateObject(id)?.also { announce(RemoteVerb.CREATE, it) }
 
         override fun select(id: Int?): Boolean {
             if (id != null && sceneManager[id] == null) return false
@@ -359,6 +376,7 @@ class ViewportSession(binaries: MaterialBinaries) {
 
         override fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?, distance: Float?): Boolean {
             session.setCamera(yawDegrees, pitchDegrees, focusId, distance)
+            announce(RemoteVerb.OTHER, null)
             return true
         }
 

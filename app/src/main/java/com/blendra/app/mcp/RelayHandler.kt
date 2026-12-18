@@ -11,11 +11,12 @@ import com.blendra.app.storage.Json
  * Everything that arrives is treated as untrusted: it goes through [CommandParser] before it can touch the scene,
  * and destructive commands wait for the user via [askUser]. Call from the main thread (the scene is not thread safe).
  *
- * @param askUser shows [prompt] to the user and later calls the given callback with their answer.
+ * @param askUser asks the user whether the AI may delete the object named `subject`, and later calls the given
+ *   callback with their answer.
  */
 class RelayHandler(
     private val runner: CommandRunner,
-    private val askUser: (prompt: String, answer: (Boolean) -> Unit) -> Unit,
+    private val askUser: (subject: String, answer: (Boolean) -> Unit) -> Unit,
 ) {
     fun onMessage(text: String, send: (String) -> Unit) {
         if (text.length > MAX_FRAME_CHARS) return
@@ -39,7 +40,7 @@ class RelayHandler(
             is CommandRunner.Outcome.Deferred -> outcome.start { next -> finish(id, next, send) }
             is CommandRunner.Outcome.NeedsConfirmation -> {
                 var answered = false
-                askUser(outcome.prompt) { accepted ->
+                askUser(outcome.subject) { accepted ->
                     if (answered) return@askUser
                     answered = true
                     if (accepted) finish(id, outcome.onConfirm(), send) else send(error(id, "The user declined."))
