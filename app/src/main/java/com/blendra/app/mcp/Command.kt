@@ -29,6 +29,9 @@ sealed interface Command {
         val material: MaterialPatch? = null,
     ) : Command
 
+    /** Several objects in one go (at most [CommandLimits.MAX_BATCH]). */
+    data class CreateObjects(val objects: List<CreateObject>) : Command
+
     /** Destructive: the user must confirm on the device. */
     data class DeleteObject(val id: Int) : Command
 
@@ -49,7 +52,15 @@ sealed interface Command {
     data class SelectObject(val id: Int?) : Command
 
     /** Orbits the camera to [yawDegrees]/[pitchDegrees] and, when [focusId] is given, centres it on that object. */
-    data class SetCamera(val yawDegrees: Float, val pitchDegrees: Float, val focusId: Int?) : Command
+    data class SetCamera(
+        val yawDegrees: Float,
+        val pitchDegrees: Float,
+        val focusId: Int?,
+        val distance: Float? = null,
+    ) : Command
+
+    /** Centres the camera on everything visible and zooms out until it all fits. */
+    data object FrameAll : Command
 
     data object Undo : Command
     data object Redo : Command
@@ -64,6 +75,8 @@ sealed interface Command {
 object CommandLimits {
     const val MAX_NAME_LENGTH = 100
     const val MAX_OBJECTS = 500
+    /** Objects per `create_objects` call. */
+    const val MAX_BATCH = 50
     const val MAX_ROTATION_DEGREES = 36_000f
     /** Largest GLB (bytes) that is returned to a remote client. */
     const val MAX_EXPORT_BYTES = 2 * 1024 * 1024

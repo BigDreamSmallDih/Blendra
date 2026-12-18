@@ -42,9 +42,12 @@ class TestScene : SceneControl {
     override fun select(id: Int?): Boolean { selected = id; return true }
     override fun undo(): Boolean { undoCalls++; return true }
     override fun redo(): Boolean { redoCalls++; return false }
-    override fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?): Boolean {
-        camera = Triple(yawDegrees, pitchDegrees, focusId); return true
+    var cameraDistance: Float? = null
+    var framed = 0
+    override fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?, distance: Float?): Boolean {
+        camera = Triple(yawDegrees, pitchDegrees, focusId); cameraDistance = distance; return true
     }
+    override fun frameAll(): Boolean { framed++; return list.isNotEmpty() }
     override fun exportGlb() = glb
     override fun screenshot(done: (Screenshot?) -> Unit) = done(shot)
 }

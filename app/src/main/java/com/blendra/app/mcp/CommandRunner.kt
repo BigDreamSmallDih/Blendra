@@ -25,7 +25,8 @@ interface SceneControl {
     fun select(id: Int?): Boolean
     fun undo(): Boolean
     fun redo(): Boolean
-    fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?): Boolean
+    fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?, distance: Float?): Boolean
+    fun frameAll(): Boolean
     /** Binary glTF of the visible objects, or null when there is nothing to export. */
     fun exportGlb(): ByteArray?
     /** Captures the viewport; calls [done] once (with null on failure), possibly later and on the main thread. */
@@ -50,6 +51,8 @@ class CommandRunner(private val scene: SceneControl) {
 
     fun run(command: Command): Outcome = when (command) {
         is Command.CreateObject -> create(command)
+        is Command.CreateObjects -> createMany(command)
+        Command.FrameAll -> Outcome.Success("{\"framed\":${scene.frameAll()}}")
         is Command.DeleteObject -> delete(command)
         is Command.TransformObject -> transform(command)
         is Command.SetMaterial -> setMaterial(command)
@@ -65,18 +68,28 @@ class CommandRunner(private val scene: SceneControl) {
         Command.Screenshot -> screenshot()
     }
 
+    private fun createMany(c: Command.CreateObjects): Outcome {
+        if (scene.objects.size + c.objects.size > CommandLimits.MAX_OBJECTS) {
+            return Outcome.Failure("the scene would exceed ${CommandLimits.MAX_OBJECTS} objects; nothing was created")
+        }
+        val created = c.objects.map { build(it) }
+        return Outcome.Success(created.joinToString(",", "{\"created\":[", "]}") { describe(it) })
+    }
+
     private fun create(c: Command.CreateObject): Outcome {
         if (scene.objects.size >= CommandLimits.MAX_OBJECTS) {
             return Outcome.Failure("the scene is full (${CommandLimits.MAX_OBJECTS} objects)")
         }
-        val t = Transform(
+        return Outcome.Success("{\"created\":${describe(build(c))}}")
+    }
+
+    private fun build(c: Command.CreateObject): SceneObject {        val t = Transform(
             position = c.position ?: Vec3.ZERO,
             rotationDegrees = c.rotationDegrees ?: Vec3.ZERO,
             scale = c.scale ?: Vec3.ONE,
         )
         val material = c.material?.applyTo(ObjectMaterial.DEFAULT) ?: ObjectMaterial.DEFAULT
-        val obj = scene.create(c.kind, c.name, t, material)
-        return Outcome.Success("{\"created\":${describe(obj)}}")
+        return scene.create(c.kind, c.name, t, material)
     }
 
     private fun delete(c: Command.DeleteObject): Outcome {
@@ -114,7 +127,7 @@ class CommandRunner(private val scene: SceneControl) {
 
     private fun camera(c: Command.SetCamera): Outcome {
         if (c.focusId != null && find(c.focusId) == null) return noObject(c.focusId)
-        scene.setCamera(c.yawDegrees, c.pitchDegrees, c.focusId)
+        scene.setCamera(c.yawDegrees, c.pitchDegrees, c.focusId, c.distance)
         return Outcome.Success("{\"camera\":{\"yaw\":${Json.number(c.yawDegrees)},\"pitch\":${Json.number(c.pitchDegrees)}}}")
     }
 

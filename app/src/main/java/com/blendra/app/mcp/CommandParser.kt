@@ -50,17 +50,19 @@ object CommandParser {
             else -> throw Bad("args must be an object")
         }
         return when (tool) {
-            "create_object" -> {
-                only(args, "kind", "name", "position", "rotation", "scale", "color", "roughness", "metallic")
-                Command.CreateObject(
-                    kind = kind(args["kind"]),
-                    name = name(args["name"]),
-                    position = vec(args, "position", -TransformEditor.MAX_POSITION, TransformEditor.MAX_POSITION),
-                    rotationDegrees = vec(args, "rotation", -CommandLimits.MAX_ROTATION_DEGREES, CommandLimits.MAX_ROTATION_DEGREES),
-                    scale = vec(args, "scale", TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE),
-                    material = patch(args).takeUnless { it.isEmpty },
+            "create_object" -> createObject(args)
+            "create_objects" -> {
+                only(args, "objects")
+                val list = args["objects"] as? List<*> ?: throw Bad("objects must be a list")
+                if (list.isEmpty() || list.size > CommandLimits.MAX_BATCH) throw Bad("objects needs 1 to ${CommandLimits.MAX_BATCH} entries")
+                Command.CreateObjects(
+                    list.mapIndexed { i, item ->
+                        val a = item as? Map<*, *> ?: throw Bad("objects[$i] must be an object")
+                        try { createObject(a) } catch (e: Bad) { throw Bad("objects[$i]: ${e.message}") }
+                    },
                 )
             }
+            "frame_all" -> { only(args); Command.FrameAll }
             "set_material" -> {
                 only(args, "id", "color", "roughness", "metallic")
                 val p = patch(args)
@@ -81,11 +83,12 @@ object CommandParser {
                 Command.SelectObject(if (args["id"] == null) null else id(args))
             }
             "set_camera" -> {
-                only(args, "yaw", "pitch", "focus_id")
+                only(args, "yaw", "pitch", "focus_id", "distance")
                 Command.SetCamera(
                     yawDegrees = number(args, "yaw", -360f, 360f, required = true)!!,
                     pitchDegrees = number(args, "pitch", -85f, 85f, required = true)!!,
                     focusId = if (args["focus_id"] == null) null else id(args, "focus_id"),
+                    distance = number(args, "distance", 1.5f, 40f),
                 )
             }
             "undo" -> { only(args); Command.Undo }
@@ -112,6 +115,18 @@ object CommandParser {
             "export_scene" -> { only(args); Command.ExportScene }
             else -> throw Bad("unknown tool '${tool.take(40)}'")
         }
+    }
+
+    private fun createObject(args: Map<*, *>): Command.CreateObject {
+        only(args, "kind", "name", "position", "rotation", "scale", "color", "roughness", "metallic")
+        return Command.CreateObject(
+            kind = kind(args["kind"]),
+            name = name(args["name"]),
+            position = vec(args, "position", -TransformEditor.MAX_POSITION, TransformEditor.MAX_POSITION),
+            rotationDegrees = vec(args, "rotation", -CommandLimits.MAX_ROTATION_DEGREES, CommandLimits.MAX_ROTATION_DEGREES),
+            scale = vec(args, "scale", TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE),
+            material = patch(args).takeUnless { it.isEmpty },
+        )
     }
 
     private fun only(args: Map<*, *>, vararg allowed: String) {
@@ -142,8 +157,9 @@ object CommandParser {
     private fun number(args: Map<*, *>, key: String, min: Float, max: Float, required: Boolean = false): Float? {
         val raw = args[key] ?: return if (required) throw Bad("$key is required") else null
         val d = raw as? Double ?: throw Bad("$key must be a number")
-        if (d < min || d > max) throw Bad("$key must be between $min and $max")
-        return d.toFloat()
+        val f = d.toFloat()
+        if (f < min || f > max) throw Bad("$key must be between $min and $max")
+        return f
     }
 
     private fun id(args: Map<*, *>, key: String = "id"): Int {
@@ -158,7 +174,8 @@ object CommandParser {
         if (l.size != 3) throw Bad("$key must be [x, y, z]")
         val n = l.map {
             val d = it as? Double ?: throw Bad("$key must contain numbers")
-            if (d < min || d > max) throw Bad("$key is out of range ($min to $max)")
+            val f = d.toFloat()
+            if (f < min || f > max) throw Bad("$key is out of range ($min to $max)")
             d.toFloat()
         }
         return Vec3(n[0], n[1], n[2])

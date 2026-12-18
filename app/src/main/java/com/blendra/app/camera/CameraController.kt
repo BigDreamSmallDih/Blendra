@@ -24,6 +24,10 @@ class CameraController(private val camera: Camera, val state: OrbitCameraState =
 
     fun focusOn(point: Vec3) = state.focusOn(point)
 
+    fun setDistance(distance: Float) = state.setDistanceGoal(distance)
+
+    fun fitSphere(center: Vec3, radius: Float) = state.fitSphere(center, radius)
+
     fun reset() = state.reset()
 
     /** Call once per frame with the elapsed time. */

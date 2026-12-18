@@ -44,6 +44,7 @@ import com.blendra.app.mcp.RelayClient
 import com.blendra.app.mcp.RelayHandler
 import com.blendra.app.mcp.RelaySettings
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.storage.Autosave
 import com.blendra.app.storage.ProjectFile
 import com.blendra.app.transform.TransformEditor
 import com.blendra.app.transform.TransformMode
@@ -77,6 +78,15 @@ fun EditorScreen(binaries: MaterialBinaries) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingOpen by remember { mutableStateOf<Uri?>(null) }
+    var autosave by remember { mutableStateOf<Autosave?>(null) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) autosave?.flush()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // ---- connection to Claude (MCP relay) ----
     val relaySettings = remember { RelaySettings(context) }
@@ -189,7 +199,16 @@ fun EditorScreen(binaries: MaterialBinaries) {
                     modifier = Modifier.fillMaxSize(),
                     onSessionChanged = { s ->
                         session = s
-                        s?.setOnSceneChanged { scene = it }
+                        if (s != null) {
+                            val saver = Autosave(java.io.File(context.filesDir, "autosave.blendra.json")) { s.projectJson() }
+                            autosave = saver
+                            // Bring back the last scene before listening, so the restore is not saved over itself.
+                            saver.read()?.let { text -> runCatching { s.loadProject(text) } }
+                            s.setOnSceneChanged { snap -> scene = snap; saver.schedule() }
+                        } else {
+                            autosave?.cancel()
+                            autosave = null
+                        }
                         s?.setOnViewChanged { view = it }
                     },
                 )

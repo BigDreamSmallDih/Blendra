@@ -69,7 +69,7 @@ test("lists exactly the allow-listed tools", async () => {
   const c = await client();
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
-    "create_object", "delete_object", "duplicate_object", "export_scene", "inspect_scene", "redo", "rename_object",
+    "create_object", "create_objects", "delete_object", "duplicate_object", "export_scene", "frame_all", "inspect_scene", "redo", "rename_object",
     "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "transform_object", "undo",
   ]);
   await c.close();

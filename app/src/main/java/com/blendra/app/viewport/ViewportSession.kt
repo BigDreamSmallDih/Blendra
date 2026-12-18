@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.SurfaceView
 import com.blendra.app.camera.CameraController
+import com.blendra.app.camera.BoundingSphere
 import com.blendra.app.camera.ScreenProjection
 import com.blendra.app.edit.AddObject
 import com.blendra.app.edit.DeleteObject
@@ -245,9 +246,19 @@ class ViewportSession(binaries: MaterialBinaries) {
     }
 
     /** Moves the camera to look from the given angles, optionally centred on an object. */
-    fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?) {
+    fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?, distance: Float? = null) {
         cameraController.snapTo(yawDegrees, pitchDegrees)
         focusId?.let { sceneManager[it] }?.let { cameraController.focusOn(it.transform.position) }
+        distance?.let { cameraController.setDistance(it) }
+    }
+
+    /** Centres the camera on all visible objects and zooms out until they fit. False when nothing is visible. */
+    fun frameAll(): Boolean {
+        val shown = sceneManager.objects.filter { it.visible }
+        if (shown.isEmpty()) return false
+        val (center, radius) = BoundingSphere.of(shown)
+        cameraController.fitSphere(center, radius)
+        return true
     }
 
     /**
@@ -346,10 +357,12 @@ class ViewportSession(binaries: MaterialBinaries) {
         override fun undo(): Boolean = session.undo()
         override fun redo(): Boolean = session.redo()
 
-        override fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?): Boolean {
-            session.setCamera(yawDegrees, pitchDegrees, focusId)
+        override fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?, distance: Float?): Boolean {
+            session.setCamera(yawDegrees, pitchDegrees, focusId, distance)
             return true
         }
+
+        override fun frameAll(): Boolean = session.frameAll()
 
         override fun exportGlb(): ByteArray? = session.exportGlb()
         override fun screenshot(done: (Screenshot?) -> Unit) = session.captureViewport(done)

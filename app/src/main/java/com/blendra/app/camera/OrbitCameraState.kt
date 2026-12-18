@@ -63,6 +63,18 @@ class OrbitCameraState(
     }
 
     /** Smoothly looks along the given angles, taking the shortest way round in yaw. */
+    /** Sets the zoom distance (clamped), smoothly. */
+    fun setDistanceGoal(d: Float) {
+        goalDistance = d.coerceIn(MIN_DISTANCE, MAX_DISTANCE)
+    }
+
+    /** Looks at the centre of a bounding sphere and backs off until the whole sphere is in view. */
+    fun fitSphere(center: Vec3, radius: Float) {
+        goalTarget = clampTarget(center)
+        val half = Math.toRadians(FOV_DEGREES / 2.0)
+        goalDistance = (radius / Math.tan(half).toFloat() * FIT_MARGIN).coerceIn(MIN_DISTANCE, MAX_DISTANCE)
+    }
+
     fun snapTo(yawDegrees: Float, pitchDegrees: Float) {
         goalYaw = this.yawDegrees + wrap180(yawDegrees - this.yawDegrees)
         goalPitch = pitchDegrees.coerceIn(MIN_PITCH, MAX_PITCH)
@@ -140,5 +152,6 @@ class OrbitCameraState(
 
         /** Vertical field of view of the Filament camera. */
         const val FOV_DEGREES = 45f
+        const val FIT_MARGIN = 1.25f
     }
 }

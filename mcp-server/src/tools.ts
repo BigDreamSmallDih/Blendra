@@ -38,20 +38,29 @@ async function run(hub: DeviceCaller, tool: string, args: unknown, timeoutMs: nu
 
 /** Registers the closed set of Blendra tools. There is deliberately no tool for files or commands. */
 export function registerTools(server: McpServer, hub: DeviceCaller): void {
+  const createShape = {
+    kind: z.enum(["cube", "sphere", "cylinder"]),
+    name: z.string().min(1).max(100).optional(),
+    position: vec(pos).optional(),
+    rotation: vec(rot).optional().describe("Euler angles in degrees (X, Y, Z)"),
+    scale: vec(scl).optional(),
+    color: hexColor.optional(),
+    roughness: unit.optional().describe("0 = mirror-like, 1 = matte"),
+    metallic: unit.optional().describe("0 = plastic/paint, 1 = metal"),
+  };
+
   server.tool(
     "create_object",
     "Add a primitive (cube, sphere or cylinder) to the scene. Y is up. A unit primitive is 1 unit across; position is in scene units.",
-    {
-      kind: z.enum(["cube", "sphere", "cylinder"]),
-      name: z.string().min(1).max(100).optional(),
-      position: vec(pos).optional(),
-      rotation: vec(rot).optional().describe("Euler angles in degrees (X, Y, Z)"),
-      scale: vec(scl).optional(),
-      color: hexColor.optional(),
-      roughness: unit.optional().describe("0 = mirror-like, 1 = matte"),
-      metallic: unit.optional().describe("0 = plastic/paint, 1 = metal"),
-    },
+    createShape,
     (args) => run(hub, "create_object", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "create_objects",
+    "Add up to 50 primitives in one call (same fields as create_object for each entry). All or nothing. Prefer this over many create_object calls.",
+    { objects: z.array(z.object(createShape)).min(1).max(50) },
+    (args) => run(hub, "create_objects", args, READ_TIMEOUT_MS),
   );
 
   server.tool(
@@ -102,8 +111,16 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
       yaw: z.number().min(-360).max(360),
       pitch: z.number().min(-85).max(85),
       focus_id: id.optional(),
+      distance: z.number().min(1.5).max(40).optional().describe("How far the camera is from its target (zoom)"),
     },
     (args) => run(hub, "set_camera", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "frame_all",
+    "Centre the camera on everything visible and zoom out until it all fits. Handy before `screenshot`.",
+    {},
+    () => run(hub, "frame_all", {}, READ_TIMEOUT_MS),
   );
 
   server.tool("undo", "Undo the last edit in the app (works for the user's edits too).", {}, () =>
