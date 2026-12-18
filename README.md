@@ -20,7 +20,7 @@ Landscape-only editor with a Blender-style layout:
 - **Startup:** materials are compiled on a background thread and cached on disk, with a real progress percentage.
   Only the first launch (or one after a shader change) compiles.
 
-CI builds the APK and runs the JVM unit tests. Undo/redo covers add, delete, move/rotate/scale, rename and visibility. File menu: save/open a project (JSON) and export the visible objects as GLB, always through the system file picker. Claude can connect through the MCP relay (Claude menu; see `mcp-server/README.md`). Objects have a colour, roughness and metallic (Properties panel, saved in projects and GLB). Not implemented yet: image textures, GLB import/export,
+CI builds the APK and runs the JVM unit tests. Undo/redo covers add, delete, move/rotate/scale, rename and visibility. File menu: save/open a project (JSON) and export the visible objects as GLB, always through the system file picker. An AI can connect through the MCP relay (MCP menu; Modo, the mascot, shows what it is doing; Settings has English / Bahasa Indonesia; see `mcp-server/README.md`). Objects have a colour, roughness and metallic (Properties panel, saved in projects and GLB). Not implemented yet: image textures, GLB import/export,
 save/load, multi-selection, MCP.
 
 Axes: Y is up (as in glTF), unlike Blender's Z-up.
