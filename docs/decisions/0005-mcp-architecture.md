@@ -28,7 +28,11 @@ Hosting options considered:
 4. **Two separate secrets**, each at least 24 characters; the server refuses to start otherwise. The MCP
    token cannot open the device socket and vice versa.
 5. **Tools** (allow-list): `create_object`, `transform_object`, `delete_object`, `inspect_scene`,
-   `export_scene`. `set_material` is added when objects have editable materials; it is not faked now.
+   `export_scene`, `set_material`, `rename_object`, `set_visibility`, `duplicate_object`, `select_object`,
+   `set_camera`, `undo`, `redo`, `screenshot`. Materials are colour (`#RRGGBB`), roughness and metallic.
+   `screenshot` captures the viewport with `PixelCopy` (JPEG, at most 1024 px wide, 1.5 MB) so Claude can
+   see what the user sees; it is returned as an MCP image. Image textures need UV coordinates on the meshes
+   and are not implemented yet.
 
 ## Wire protocol
 ```

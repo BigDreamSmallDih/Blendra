@@ -10,11 +10,16 @@ const vec = <T extends z.ZodNumber>(n: T) => z.tuple([n, n, n]);
 const id = z.number().int().min(1);
 
 const READ_TIMEOUT_MS = 15_000;
+const SCREENSHOT_TIMEOUT_MS = 20_000;
 const DELETE_TIMEOUT_MS = 60_000; // the user has to confirm on the phone
+
+const hexColor = z.string().regex(/^#?[0-9a-fA-F]{6}$/).describe("sRGB colour as #RRGGBB");
+const unit = z.number().min(0).max(1);
 
 type ToolResult = {
   content: Array<
     | { type: "text"; text: string }
+    | { type: "image"; data: string; mimeType: string }
     | { type: "resource"; resource: { uri: string; mimeType: string; blob: string } }
   >;
   isError?: boolean;
@@ -42,8 +47,94 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
       position: vec(pos).optional(),
       rotation: vec(rot).optional().describe("Euler angles in degrees (X, Y, Z)"),
       scale: vec(scl).optional(),
+      color: hexColor.optional(),
+      roughness: unit.optional().describe("0 = mirror-like, 1 = matte"),
+      metallic: unit.optional().describe("0 = plastic/paint, 1 = metal"),
     },
     (args) => run(hub, "create_object", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "set_material",
+    "Change an object's colour, roughness and/or metallic. Only the given fields change.",
+    {
+      id,
+      color: hexColor.optional(),
+      roughness: unit.optional(),
+      metallic: unit.optional(),
+    },
+    (args) => run(hub, "set_material", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "rename_object",
+    "Rename an object.",
+    { id, name: z.string().min(1).max(100) },
+    (args) => run(hub, "rename_object", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "set_visibility",
+    "Show or hide an object.",
+    { id, visible: z.boolean() },
+    (args) => run(hub, "set_visibility", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "duplicate_object",
+    "Copy an object (with its material), placed slightly to the side. Returns the copy.",
+    { id },
+    (args) => run(hub, "duplicate_object", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "select_object",
+    "Select an object (shown highlighted in the app), or clear the selection when id is omitted.",
+    { id: id.optional() },
+    (args) => run(hub, "select_object", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "set_camera",
+    "Move the viewport camera. yaw/pitch are degrees (pitch -85..85). Optionally centre on an object. " +
+      "Use before `screenshot` to look at the model from a chosen side.",
+    {
+      yaw: z.number().min(-360).max(360),
+      pitch: z.number().min(-85).max(85),
+      focus_id: id.optional(),
+    },
+    (args) => run(hub, "set_camera", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool("undo", "Undo the last edit in the app (works for the user's edits too).", {}, () =>
+    run(hub, "undo", {}, READ_TIMEOUT_MS),
+  );
+
+  server.tool("redo", "Redo the last undone edit.", {}, () => run(hub, "redo", {}, READ_TIMEOUT_MS));
+
+  server.tool(
+    "screenshot",
+    "Take a picture of the 3D viewport exactly as the user sees it (JPEG, up to 1024 px wide). " +
+      "The app must be open in the foreground.",
+    {},
+    async (): Promise<ToolResult> => {
+      try {
+        const r = (await hub.call("screenshot", {}, SCREENSHOT_TIMEOUT_MS)) as {
+          base64?: unknown;
+          width?: unknown;
+          height?: unknown;
+        };
+        if (typeof r?.base64 !== "string") return fail("The app returned an invalid screenshot.");
+        return {
+          content: [
+            { type: "text", text: `Viewport screenshot (${String(r.width)}x${String(r.height)}).` },
+            { type: "image", data: r.base64, mimeType: "image/jpeg" },
+          ],
+        };
+      } catch (e) {
+        return fail(e instanceof DeviceError ? e.message : "Unexpected error while talking to the app.");
+      }
+    },
   );
 
   server.tool(
@@ -67,7 +158,7 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
 
   server.tool(
     "inspect_scene",
-    "List every object in the scene with its id, name, kind, transform and visibility.",
+    "List every object in the scene with its id, name, kind, transform, material and visibility, plus which one is selected.",
     {},
     () => run(hub, "inspect_scene", {}, READ_TIMEOUT_MS),
   );

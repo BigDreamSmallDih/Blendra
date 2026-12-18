@@ -68,7 +68,10 @@ test("the device socket rejects a wrong token (and the MCP token)", async () => 
 test("lists exactly the allow-listed tools", async () => {
   const c = await client();
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
-  assert.deepEqual(names, ["create_object", "delete_object", "export_scene", "inspect_scene", "transform_object"]);
+  assert.deepEqual(names, [
+    "create_object", "delete_object", "duplicate_object", "export_scene", "inspect_scene", "redo", "rename_object",
+    "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "transform_object", "undo",
+  ]);
   await c.close();
 });
 
@@ -125,6 +128,33 @@ test("export_scene returns the GLB as a resource", async () => {
   const res = r.content.find((x: any) => x.type === "resource").resource;
   assert.equal(res.mimeType, "model/gltf-binary");
   assert.equal(res.blob, "AQID");
+  await c.close(); ws.close();
+});
+
+test("set_material and screenshot", async () => {
+  const seen: any[] = [];
+  const ws = await fakeDevice((tool, args) => {
+    seen.push({ tool, args });
+    return tool === "screenshot"
+      ? { ok: true, result: { format: "jpeg", width: 2, height: 1, base64: "AQID" } }
+      : { ok: true, result: { updated: { id: 1 } } };
+  });
+  const c = await client();
+  await c.callTool({ name: "set_material", arguments: { id: 1, color: "#FF8800", roughness: 0.3 } });
+  const shot: any = await c.callTool({ name: "screenshot", arguments: {} });
+  const img = shot.content.find((x: any) => x.type === "image");
+  assert.equal(img.mimeType, "image/jpeg");
+  assert.equal(img.data, "AQID");
+  assert.deepEqual(seen[0], { tool: "set_material", args: { id: 1, color: "#FF8800", roughness: 0.3 } });
+  for (const args of [{ id: 1, color: "red" }, { id: 1, roughness: 2 }]) {
+    let failed = false;
+    try { const r: any = await c.callTool({ name: "set_material", arguments: args as any }); failed = r.isError === true; } catch { failed = true; }
+    assert.ok(failed, JSON.stringify(args));
+  }
+  assert.equal(seen.length, 2);
+  // Unknown fields are stripped by the schema before anything is forwarded to the app.
+  await c.callTool({ name: "set_material", arguments: { id: 1, roughness: 0.5, shiny: true } as any });
+  assert.deepEqual(seen[2], { tool: "set_material", args: { id: 1, roughness: 0.5 } });
   await c.close(); ws.close();
 });
 
