@@ -1,6 +1,7 @@
 package com.blendra.app.edit
 
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneManager
 import com.blendra.app.transform.Transform
 import com.blendra.app.transform.Vec3
@@ -14,12 +15,13 @@ import org.junit.Test
 /** Applies history commands to a real [SceneManager], like the viewport session does with Filament. */
 private class SceneOps(val scene: SceneManager) : EditOps {
     override fun create(spec: ObjectSpec) {
-        scene.register(spec.name, spec.transform, entity = spec.id + 1000, kind = spec.kind, id = spec.id, visible = spec.visible)
+        scene.register(spec.name, spec.transform, entity = spec.id + 1000, kind = spec.kind, id = spec.id, visible = spec.visible, material = spec.material)
     }
     override fun remove(id: Int) { scene.remove(id) }
     override fun setTransform(id: Int, transform: Transform) { scene.setTransform(id, transform) }
     override fun rename(id: Int, name: String) { scene.rename(id, name) }
     override fun setVisible(id: Int, visible: Boolean) { scene.setVisible(id, visible) }
+    override fun setMaterial(id: Int, material: ObjectMaterial) { scene.setMaterial(id, material) }
     override fun select(id: Int?) = scene.select(id)
 }
 

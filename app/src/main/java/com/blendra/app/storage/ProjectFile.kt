@@ -2,6 +2,7 @@ package com.blendra.app.storage
 
 import com.blendra.app.edit.ObjectSpec
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.transform.Transform
 import com.blendra.app.transform.Vec3
 
@@ -17,7 +18,8 @@ import com.blendra.app.transform.Vec3
  */
 object ProjectFile {
     const val FORMAT = "blendra-project"
-    const val VERSION = 1
+    /** Version 2 adds per-object `material`. Version 1 files (no material) still load. */
+    const val VERSION = 2
     const val MAX_OBJECTS = 5000
     const val MAX_NAME_LENGTH = 200
     /** Reject files larger than this before parsing. */
@@ -36,6 +38,9 @@ object ProjectFile {
                 .append(",\"position\":").append(vec(o.transform.position))
                 .append(",\"rotation\":").append(vec(o.transform.rotationDegrees))
                 .append(",\"scale\":").append(vec(o.transform.scale))
+                .append(",\"material\":{\"color\":").append(Json.quote(o.material.hex()))
+                .append(",\"roughness\":").append(Json.number(o.material.roughness))
+                .append(",\"metallic\":").append(Json.number(o.material.metallic)).append('}')
                 .append(",\"visible\":").append(o.visible)
                 .append('}')
         }
@@ -49,7 +54,7 @@ object ProjectFile {
         val map = root as? Map<*, *> ?: throw ProjectFormatException("not a Blendra project file")
         if (map["format"] != FORMAT) throw ProjectFormatException("not a Blendra project file")
         val version = (map["version"] as? Double)?.toInt() ?: throw ProjectFormatException("missing version")
-        if (version != VERSION) throw ProjectFormatException("unsupported project version $version")
+        if (version !in 1..VERSION) throw ProjectFormatException("unsupported project version $version")
         val list = map["objects"] as? List<*> ?: throw ProjectFormatException("missing objects")
         if (list.size > MAX_OBJECTS) throw ProjectFormatException("too many objects (${list.size})")
 
@@ -67,8 +72,22 @@ object ProjectFile {
             val scale = vec(o["scale"], "scale", i)
             if (scale.x <= 0f || scale.y <= 0f || scale.z <= 0f) throw ProjectFormatException("object $i has a non-positive scale")
             val visible = o["visible"] as? Boolean ?: true
-            ObjectSpec(id, name, kind, Transform(vec(o["position"], "position", i), vec(o["rotation"], "rotation", i), scale), visible)
+            ObjectSpec(id, name, kind, Transform(vec(o["position"], "position", i), vec(o["rotation"], "rotation", i), scale), visible, material(o["material"], i))
         }
+    }
+
+    private fun material(raw: Any?, index: Int): ObjectMaterial {
+        if (raw == null) return ObjectMaterial.DEFAULT
+        val m = raw as? Map<*, *> ?: throw ProjectFormatException("object $index has an invalid material")
+        val rgb = (m["color"] as? String)?.let { ObjectMaterial.parseHex(it) }
+            ?: throw ProjectFormatException("object $index has an invalid material colour")
+        fun unit(key: String, default: Float): Float {
+            val v = m[key] ?: return default
+            val d = v as? Double ?: throw ProjectFormatException("object $index: $key must be a number")
+            if (d < 0.0 || d > 1.0) throw ProjectFormatException("object $index: $key must be 0..1")
+            return d.toFloat()
+        }
+        return ObjectMaterial(rgb[0], rgb[1], rgb[2], unit("roughness", 0.55f), unit("metallic", 0f))
     }
 
     private fun vec(v: Vec3) = "[${Json.number(v.x)},${Json.number(v.y)},${Json.number(v.z)}]"

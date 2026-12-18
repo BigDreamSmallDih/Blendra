@@ -3,6 +3,7 @@ package com.blendra.app.objects
 import com.blendra.app.material.MaterialLibrary
 import com.blendra.app.render.BufferUtil
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneListener
 import com.blendra.app.scene.SceneManager
 import com.blendra.app.scene.SceneObject
@@ -38,6 +39,7 @@ class ObjectManager(
     private val resources = HashMap<Int, Resources>()
     private val meshes = HashMap<ObjectKind, MeshBuffers>()
     private val names = NameGenerator()
+    private val selected = HashSet<Int>()
     private var destroyed = false
 
     init {
@@ -55,15 +57,14 @@ class ObjectManager(
         name: String? = null,
         id: Int? = null,
         visible: Boolean = true,
+        surface: ObjectMaterial = ObjectMaterial.DEFAULT,
     ): SceneObject {
         check(!destroyed) { "ObjectManager destroyed" }
         require(id == null || sceneManager[id] == null) { "object id $id is already in use" }
         val buffers = meshes.getOrPut(kind) { upload(Primitives.mesh(kind)) }
         val entity = EntityManager.get().create()
         val material = materials.lit.createInstance()
-        setColor(material, DEFAULT_COLOR)
-        material.setParameter("roughness", 0.55f)
-        material.setParameter("metallic", 0.0f)
+        apply(material, surface, highlighted = false)
 
         RenderableManager.Builder(1)
             .boundingBox(Box(0f, 0f, 0f, 0.5f, 0.5f, 0.5f))
@@ -78,7 +79,7 @@ class ObjectManager(
         tm.setTransform(tm.getInstance(entity), transform.toMatrix())
         if (visible) scene.addEntity(entity)
 
-        val obj = sceneManager.register(name ?: names.next(Primitives.baseName(kind)), transform, entity, kind, id, visible)
+        val obj = sceneManager.register(name ?: names.next(Primitives.baseName(kind)), transform, entity, kind, id, visible, surface)
         resources[obj.id] = Resources(entity, material)
         return obj
     }
@@ -93,8 +94,25 @@ class ObjectManager(
 
     /** Tints the object with the selection colour (or restores the default). */
     fun setHighlighted(id: Int, highlighted: Boolean) {
+        if (highlighted) selected.add(id) else selected.remove(id)
+        refresh(id)
+    }
+
+    override fun onMaterialChanged(obj: SceneObject) = refresh(obj.id)
+
+    private fun refresh(id: Int) {
         val r = resources[id] ?: return
-        setColor(r.material, if (highlighted) HIGHLIGHT_COLOR else DEFAULT_COLOR)
+        val obj = sceneManager[id] ?: return
+        apply(r.material, obj.material, id in selected)
+    }
+
+    /** Pushes colour, roughness and metallic to the material instance; selected objects get a warm tint. */
+    private fun apply(mi: MaterialInstance, m: ObjectMaterial, highlighted: Boolean) {
+        val c = m.linear()
+        if (highlighted) for (i in 0..2) c[i] = c[i] * (1f - TINT_AMOUNT) + HIGHLIGHT_TINT[i] * TINT_AMOUNT
+        mi.setParameter("baseColor", c[0], c[1], c[2], 1f)
+        mi.setParameter("roughness", m.roughness)
+        mi.setParameter("metallic", m.metallic)
     }
 
     override fun onTransformChanged(obj: SceneObject) {
@@ -109,6 +127,7 @@ class ObjectManager(
     }
 
     override fun onObjectRemoved(obj: SceneObject) {
+        selected.remove(obj.id)
         val r = resources.remove(obj.id) ?: return
         scene.removeEntity(r.entity) // a no-op if the object was hidden
         engine.destroyEntity(r.entity)
@@ -147,10 +166,8 @@ class ObjectManager(
         return MeshBuffers(vb, ib)
     }
 
-    private fun setColor(mi: MaterialInstance, c: FloatArray) = mi.setParameter("baseColor", c[0], c[1], c[2], c[3])
-
     private companion object {
-        val DEFAULT_COLOR = floatArrayOf(0.50f, 0.50f, 0.52f, 1f)
-        val HIGHLIGHT_COLOR = floatArrayOf(0.62f, 0.52f, 0.42f, 1f)
+        val HIGHLIGHT_TINT = floatArrayOf(0.90f, 0.55f, 0.20f)
+        const val TINT_AMOUNT = 0.30f
     }
 }

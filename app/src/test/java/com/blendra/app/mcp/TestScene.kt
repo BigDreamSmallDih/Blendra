@@ -1,0 +1,50 @@
+package com.blendra.app.mcp
+
+import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
+import com.blendra.app.scene.SceneObject
+import com.blendra.app.transform.Transform
+import com.blendra.app.transform.Vec3
+
+/** In-memory [SceneControl] for tests. */
+class TestScene : SceneControl {
+    val list = ArrayList<SceneObject>()
+    private var next = 1
+    var glb: ByteArray? = byteArrayOf(1, 2, 3)
+    var shot: Screenshot? = Screenshot(2, 1, byteArrayOf(1, 2, 3))
+    var selected: Int? = null
+    var undoCalls = 0
+    var redoCalls = 0
+    var camera: Triple<Float, Float, Int?>? = null
+
+    override val objects get() = list.toList()
+    override val selectedId get() = selected
+
+    override fun create(kind: ObjectKind, name: String?, transform: Transform, material: ObjectMaterial): SceneObject {
+        val o = SceneObject(next, name ?: kind.name, transform, 100 + next, kind, material = material)
+        next++; list += o
+        return o
+    }
+    override fun delete(id: Int) = list.removeAll { it.id == id }
+    private fun update(id: Int, f: (SceneObject) -> SceneObject): Boolean {
+        val i = list.indexOfFirst { it.id == id }
+        if (i < 0) return false
+        list[i] = f(list[i]); return true
+    }
+    override fun setTransform(id: Int, transform: Transform) = update(id) { it.copy(transform = transform) }
+    override fun setMaterial(id: Int, material: ObjectMaterial) = update(id) { it.copy(material = material) }
+    override fun rename(id: Int, name: String) = update(id) { it.copy(name = name) }
+    override fun setVisible(id: Int, visible: Boolean) = update(id) { it.copy(visible = visible) }
+    override fun duplicate(id: Int): SceneObject? {
+        val src = list.firstOrNull { it.id == id } ?: return null
+        return create(src.kind, null, src.transform.copy(position = Vec3(src.transform.position.x + 0.5f, 0f, 0f)), src.material)
+    }
+    override fun select(id: Int?): Boolean { selected = id; return true }
+    override fun undo(): Boolean { undoCalls++; return true }
+    override fun redo(): Boolean { redoCalls++; return false }
+    override fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?): Boolean {
+        camera = Triple(yawDegrees, pitchDegrees, focusId); return true
+    }
+    override fun exportGlb() = glb
+    override fun screenshot(done: (Screenshot?) -> Unit) = done(shot)
+}

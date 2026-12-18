@@ -36,6 +36,7 @@ class RelayHandler(
         when (outcome) {
             is CommandRunner.Outcome.Success -> send(ok(id, outcome.json))
             is CommandRunner.Outcome.Failure -> send(error(id, outcome.message))
+            is CommandRunner.Outcome.Deferred -> outcome.start { next -> finish(id, next, send) }
             is CommandRunner.Outcome.NeedsConfirmation -> {
                 var answered = false
                 askUser(outcome.prompt) { accepted ->

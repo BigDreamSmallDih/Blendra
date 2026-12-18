@@ -29,11 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
 import com.blendra.app.transform.TransformEditor
 import com.blendra.app.transform.TransformMode
@@ -49,6 +51,7 @@ fun SidePanel(
     onRename: (id: Int, name: String) -> Unit,
     onStep: (mode: TransformMode, axis: Int, direction: Int) -> Unit,
     onEdit: (mode: TransformMode, axis: Int) -> Unit,
+    onMaterial: (id: Int, material: ObjectMaterial) -> Unit,
 ) {
     Column(
         Modifier
@@ -63,7 +66,7 @@ fun SidePanel(
         if (selected == null) {
             Text("No active object", color = BlenderColors.TextDim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
         } else {
-            Properties(selected, onRename, onStep, onEdit)
+            Properties(selected, onRename, onStep, onEdit, onMaterial)
         }
     }
 }
@@ -114,6 +117,7 @@ private fun Properties(
     onRename: (Int, String) -> Unit,
     onStep: (TransformMode, Int, Int) -> Unit,
     onEdit: (TransformMode, Int) -> Unit,
+    onMaterial: (Int, ObjectMaterial) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp)) {
         var name by remember(obj.id) { mutableStateOf(obj.name) }
@@ -131,6 +135,7 @@ private fun Properties(
                 .background(BlenderColors.PanelAlt)
                 .padding(horizontal = 8.dp, vertical = 5.dp),
         )
+        MaterialSection(obj.material) { onMaterial(obj.id, it) }
         TransformMode.values().forEach { mode ->
             Text(fieldTitle(mode), color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
             for (axis in 0..2) {
@@ -145,6 +150,54 @@ private fun Properties(
                 }
             }
         }
+    }
+}
+
+private val PALETTE = listOf(
+    "#E53935", "#FB8C00", "#FDD835", "#43A047", "#00ACC1", "#1E88E5",
+    "#8E24AA", "#EC407A", "#6D4C41", "#FFFFFF", "#9E9E9E", "#212121",
+)
+
+/** Colour swatches plus roughness and metallic steppers. */
+@Composable
+private fun MaterialSection(material: ObjectMaterial, onChange: (ObjectMaterial) -> Unit) {
+    Text("Material", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+    val current = material.hex()
+    PALETTE.chunked(6).forEach { row ->
+        Row(Modifier.padding(bottom = 4.dp)) {
+            row.forEach { hex ->
+                val rgb = ObjectMaterial.parseHex(hex)!!
+                Box(
+                    Modifier
+                        .padding(end = 4.dp)
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(rgb[0], rgb[1], rgb[2]))
+                        .border(if (hex == current) 2.dp else 1.dp, if (hex == current) BlenderColors.Text else BlenderColors.Border, RoundedCornerShape(4.dp))
+                        .clickable { material.withColor(hex)?.let(onChange) },
+                )
+            }
+        }
+    }
+    Text(current, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
+    fun step(v: Float, dir: Int) = (Math.round((v + dir * 0.1f) * 10f) / 10f).coerceIn(0f, 1f)
+    Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Rough", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.width(44.dp))
+        NumberField(
+            text = String.format(Locale.US, "%.1f", material.roughness),
+            onMinus = { onChange(material.copy(roughness = step(material.roughness, -1))) },
+            onPlus = { onChange(material.copy(roughness = step(material.roughness, +1))) },
+            onEdit = {},
+        )
+    }
+    Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Metal", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.width(44.dp))
+        NumberField(
+            text = String.format(Locale.US, "%.1f", material.metallic),
+            onMinus = { onChange(material.copy(metallic = step(material.metallic, -1))) },
+            onPlus = { onChange(material.copy(metallic = step(material.metallic, +1))) },
+            onEdit = {},
+        )
     }
 }
 

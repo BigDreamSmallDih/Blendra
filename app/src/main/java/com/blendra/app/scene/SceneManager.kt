@@ -39,11 +39,12 @@ class SceneManager {
         kind: ObjectKind,
         id: Int? = null,
         visible: Boolean = true,
+        material: ObjectMaterial = ObjectMaterial.DEFAULT,
     ): SceneObject {
         require(id == null || id !in objectsById) { "object id $id is already in use" }
         val assigned = id ?: nextId
         nextId = maxOf(nextId, assigned + 1)
-        val obj = SceneObject(assigned, name, transform, entity, kind, visible)
+        val obj = SceneObject(assigned, name, transform, entity, kind, visible, material)
         objectsById[obj.id] = obj
         notify { it.onObjectAdded(obj) }
         return obj
@@ -77,6 +78,15 @@ class SceneManager {
         val updated = old.copy(visible = visible)
         objectsById[id] = updated
         notify { it.onVisibilityChanged(updated) }
+        return true
+    }
+
+    fun setMaterial(id: Int, material: ObjectMaterial): Boolean {
+        val old = objectsById[id] ?: return false
+        if (old.material == material) return true
+        val updated = old.copy(material = material)
+        objectsById[id] = updated
+        notify { it.onMaterialChanged(updated) }
         return true
     }
 

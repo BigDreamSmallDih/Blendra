@@ -1,6 +1,7 @@
 package com.blendra.app.edit
 
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
 import com.blendra.app.transform.Transform
 
@@ -11,9 +12,10 @@ data class ObjectSpec(
     val kind: ObjectKind,
     val transform: Transform,
     val visible: Boolean,
+    val material: ObjectMaterial = ObjectMaterial.DEFAULT,
 )
 
-fun SceneObject.toSpec() = ObjectSpec(id, name, kind, transform, visible)
+fun SceneObject.toSpec() = ObjectSpec(id, name, kind, transform, visible, material)
 
 /** The scene operations history commands are expressed in; implemented by the viewport session. */
 interface EditOps {
@@ -23,5 +25,6 @@ interface EditOps {
     fun setTransform(id: Int, transform: Transform)
     fun rename(id: Int, name: String)
     fun setVisible(id: Int, visible: Boolean)
+    fun setMaterial(id: Int, material: ObjectMaterial)
     fun select(id: Int?)
 }

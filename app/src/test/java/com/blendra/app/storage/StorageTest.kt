@@ -57,14 +57,14 @@ class ProjectFileTest {
     private fun obj(extra: String = "", id: Int = 1, kind: String = "CUBE", scale: String = "[1,1,1]") =
         """{"id":$id,"name":"A","kind":"$kind","position":[0,0,0],"rotation":[0,0,0],"scale":$scale$extra}"""
 
-    private fun project(vararg objects: String, version: Int = 1, format: String = "blendra-project") =
+    private fun project(vararg objects: String, version: Int = 2, format: String = "blendra-project") =
         """{"format":"$format","version":$version,"objects":[${objects.joinToString(",")}]}"""
 
     @Test fun rejectsMalformedProjects() {
         assertRejected("not json")
         assertRejected("[]")
         assertRejected(project(format = "other"))
-        assertRejected(project(version = 2))
+        assertRejected(project(version = 3))
         assertRejected(project(obj(kind = "TEAPOT")))
         assertRejected(project(obj(id = 0)))
         assertRejected(project(obj(id = 3), obj(id = 3)))

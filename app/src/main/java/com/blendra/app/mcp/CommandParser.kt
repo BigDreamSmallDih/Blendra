@@ -1,6 +1,7 @@
 package com.blendra.app.mcp
 
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.storage.Json
 import com.blendra.app.transform.TransformEditor
 import com.blendra.app.transform.Vec3
@@ -50,15 +51,46 @@ object CommandParser {
         }
         return when (tool) {
             "create_object" -> {
-                only(args, "kind", "name", "position", "rotation", "scale")
+                only(args, "kind", "name", "position", "rotation", "scale", "color", "roughness", "metallic")
                 Command.CreateObject(
                     kind = kind(args["kind"]),
                     name = name(args["name"]),
                     position = vec(args, "position", -TransformEditor.MAX_POSITION, TransformEditor.MAX_POSITION),
                     rotationDegrees = vec(args, "rotation", -CommandLimits.MAX_ROTATION_DEGREES, CommandLimits.MAX_ROTATION_DEGREES),
                     scale = vec(args, "scale", TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE),
+                    material = patch(args).takeUnless { it.isEmpty },
                 )
             }
+            "set_material" -> {
+                only(args, "id", "color", "roughness", "metallic")
+                val p = patch(args)
+                if (p.isEmpty) throw Bad("set_material needs color, roughness or metallic")
+                Command.SetMaterial(id(args), p)
+            }
+            "rename_object" -> {
+                only(args, "id", "name")
+                Command.RenameObject(id(args), name(args["name"]) ?: throw Bad("name is required"))
+            }
+            "set_visibility" -> {
+                only(args, "id", "visible")
+                Command.SetVisibility(id(args), args["visible"] as? Boolean ?: throw Bad("visible must be true or false"))
+            }
+            "duplicate_object" -> { only(args, "id"); Command.DuplicateObject(id(args)) }
+            "select_object" -> {
+                only(args, "id")
+                Command.SelectObject(if (args["id"] == null) null else id(args))
+            }
+            "set_camera" -> {
+                only(args, "yaw", "pitch", "focus_id")
+                Command.SetCamera(
+                    yawDegrees = number(args, "yaw", -360f, 360f, required = true)!!,
+                    pitchDegrees = number(args, "pitch", -85f, 85f, required = true)!!,
+                    focusId = if (args["focus_id"] == null) null else id(args, "focus_id"),
+                )
+            }
+            "undo" -> { only(args); Command.Undo }
+            "redo" -> { only(args); Command.Redo }
+            "screenshot" -> { only(args); Command.Screenshot }
             "delete_object" -> {
                 only(args, "id")
                 Command.DeleteObject(id(args))
@@ -99,9 +131,24 @@ object CommandParser {
         return s
     }
 
-    private fun id(args: Map<*, *>): Int {
-        val d = args["id"] as? Double ?: throw Bad("id must be a number")
-        if (d < 1 || d > Int.MAX_VALUE || d != Math.floor(d)) throw Bad("id must be a positive integer")
+    private fun patch(args: Map<*, *>): MaterialPatch {
+        val color = args["color"]?.let {
+            val rgb = (it as? String)?.let(ObjectMaterial::parseHex) ?: throw Bad("color must look like #RRGGBB")
+            ObjectMaterial(rgb[0], rgb[1], rgb[2]).hex()
+        }
+        return MaterialPatch(color, number(args, "roughness", 0f, 1f), number(args, "metallic", 0f, 1f))
+    }
+
+    private fun number(args: Map<*, *>, key: String, min: Float, max: Float, required: Boolean = false): Float? {
+        val raw = args[key] ?: return if (required) throw Bad("$key is required") else null
+        val d = raw as? Double ?: throw Bad("$key must be a number")
+        if (d < min || d > max) throw Bad("$key must be between $min and $max")
+        return d.toFloat()
+    }
+
+    private fun id(args: Map<*, *>, key: String = "id"): Int {
+        val d = args[key] as? Double ?: throw Bad("$key must be a number")
+        if (d < 1 || d > Int.MAX_VALUE || d != Math.floor(d)) throw Bad("$key must be a positive integer")
         return d.toInt()
     }
 

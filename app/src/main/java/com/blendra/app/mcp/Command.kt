@@ -1,7 +1,19 @@
 package com.blendra.app.mcp
 
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.transform.Vec3
+
+/** Only the fields that are not null change. [color] is `#RRGGBB`. */
+data class MaterialPatch(val color: String?, val roughness: Float?, val metallic: Float?) {
+    val isEmpty: Boolean get() = color == null && roughness == null && metallic == null
+
+    fun applyTo(base: ObjectMaterial): ObjectMaterial {
+        var m = base
+        if (color != null) m = m.withColor(color) ?: m
+        return m.copy(roughness = roughness ?: m.roughness, metallic = metallic ?: m.metallic)
+    }
+}
 
 /**
  * The only operations a remote client (Claude through MCP) can ask the app to perform.
@@ -14,6 +26,7 @@ sealed interface Command {
         val position: Vec3?,
         val rotationDegrees: Vec3?,
         val scale: Vec3?,
+        val material: MaterialPatch? = null,
     ) : Command
 
     /** Destructive: the user must confirm on the device. */
@@ -27,9 +40,24 @@ sealed interface Command {
         val scale: Vec3?,
     ) : Command
 
-    data object InspectScene : Command
+    data class SetMaterial(val id: Int, val patch: MaterialPatch) : Command
+    data class RenameObject(val id: Int, val name: String) : Command
+    data class SetVisibility(val id: Int, val visible: Boolean) : Command
+    data class DuplicateObject(val id: Int) : Command
 
+    /** Selects an object, or clears the selection when [id] is null. */
+    data class SelectObject(val id: Int?) : Command
+
+    /** Orbits the camera to [yawDegrees]/[pitchDegrees] and, when [focusId] is given, centres it on that object. */
+    data class SetCamera(val yawDegrees: Float, val pitchDegrees: Float, val focusId: Int?) : Command
+
+    data object Undo : Command
+    data object Redo : Command
+    data object InspectScene : Command
     data object ExportScene : Command
+
+    /** A picture of the 3D viewport, as the user sees it. */
+    data object Screenshot : Command
 }
 
 /** Limits applied to every remote command. */
@@ -40,4 +68,7 @@ object CommandLimits {
     /** Largest GLB (bytes) that is returned to a remote client. */
     const val MAX_EXPORT_BYTES = 2 * 1024 * 1024
     const val MAX_REQUEST_CHARS = 16 * 1024
+    /** Screenshots are scaled to at most this many pixels wide and sent as JPEG. */
+    const val SCREENSHOT_MAX_WIDTH = 1024
+    const val MAX_SCREENSHOT_BYTES = 1536 * 1024
 }

@@ -1,5 +1,6 @@
 package com.blendra.app.edit
 
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.transform.Transform
 
 /** A reversible user action. Commands hold plain data and refer to objects by id. */
@@ -56,4 +57,17 @@ class RenameChange(val id: Int, val before: String, val after: String) : EditCom
 class VisibilityChange(val id: Int, val before: Boolean, val after: Boolean) : EditCommand {
     override fun undo(ops: EditOps) = ops.setVisible(id, before)
     override fun redo(ops: EditOps) = ops.setVisible(id, after)
+}
+
+class MaterialChange(val id: Int, val before: ObjectMaterial, val after: ObjectMaterial) : EditCommand {
+    override fun undo(ops: EditOps) {
+        ops.setMaterial(id, before)
+        ops.select(id)
+    }
+    override fun redo(ops: EditOps) {
+        ops.setMaterial(id, after)
+        ops.select(id)
+    }
+    override fun mergeWith(next: EditCommand): EditCommand? =
+        if (next is MaterialChange && next.id == id) MaterialChange(id, before, next.after) else null
 }

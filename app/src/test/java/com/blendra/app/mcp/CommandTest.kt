@@ -1,6 +1,7 @@
 package com.blendra.app.mcp
 
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
 import com.blendra.app.storage.Json
 import com.blendra.app.transform.Transform
@@ -60,28 +61,8 @@ class CommandParserTest {
     }
 }
 
-private class FakeScene : SceneControl {
-    private val list = ArrayList<SceneObject>()
-    private var next = 1
-    var glb: ByteArray? = byteArrayOf(1, 2, 3)
-    override val objects get() = list.toList()
-    override fun create(kind: ObjectKind, name: String?, transform: Transform): SceneObject {
-        val o = SceneObject(next, name ?: kind.name, transform, 100 + next, kind)
-        next++; list += o
-        return o
-    }
-    override fun delete(id: Int) = list.removeAll { it.id == id }
-    override fun setTransform(id: Int, transform: Transform): Boolean {
-        val i = list.indexOfFirst { it.id == id }
-        if (i < 0) return false
-        list[i] = list[i].copy(transform = transform)
-        return true
-    }
-    override fun exportGlb() = glb
-}
-
 class CommandRunnerTest {
-    private val scene = FakeScene()
+    private val scene = TestScene()
     private val runner = CommandRunner(scene)
 
     private fun success(o: CommandRunner.Outcome) = (o as CommandRunner.Outcome.Success).json
@@ -95,13 +76,13 @@ class CommandRunnerTest {
     }
 
     @Test fun createStopsAtTheObjectLimit() {
-        repeat(CommandLimits.MAX_OBJECTS) { scene.create(ObjectKind.CUBE, null, Transform()) }
+        repeat(CommandLimits.MAX_OBJECTS) { scene.create(ObjectKind.CUBE, null, Transform(), ObjectMaterial.DEFAULT) }
         assertTrue(runner.run(Command.CreateObject(ObjectKind.CUBE, null, null, null, null)) is CommandRunner.Outcome.Failure)
         assertEquals(CommandLimits.MAX_OBJECTS, scene.objects.size)
     }
 
     @Test fun transformChangesOnlyGivenFields() {
-        val o = scene.create(ObjectKind.CUBE, null, Transform(Vec3(1f, 1f, 1f), Vec3(0f, 45f, 0f), Vec3(2f, 2f, 2f)))
+        val o = scene.create(ObjectKind.CUBE, null, Transform(Vec3(1f, 1f, 1f), Vec3(0f, 45f, 0f), Vec3(2f, 2f, 2f)), ObjectMaterial.DEFAULT)
         runner.run(Command.TransformObject(o.id, Vec3(5f, 0f, 0f), null, null))
         val t = scene.objects[0].transform
         assertEquals(Vec3(5f, 0f, 0f), t.position)
@@ -115,7 +96,7 @@ class CommandRunnerTest {
     }
 
     @Test fun deleteDoesNothingUntilTheUserConfirms() {
-        val o = scene.create(ObjectKind.CUBE, "Keep me", Transform())
+        val o = scene.create(ObjectKind.CUBE, "Keep me", Transform(), ObjectMaterial.DEFAULT)
         val outcome = runner.run(Command.DeleteObject(o.id))
         assertTrue(outcome is CommandRunner.Outcome.NeedsConfirmation)
         assertTrue((outcome as CommandRunner.Outcome.NeedsConfirmation).prompt.contains("Keep me"))
@@ -125,8 +106,8 @@ class CommandRunnerTest {
     }
 
     @Test fun inspectListsObjects() {
-        scene.create(ObjectKind.SPHERE, "A", Transform())
-        scene.create(ObjectKind.CYLINDER, "B", Transform())
+        scene.create(ObjectKind.SPHERE, "A", Transform(), ObjectMaterial.DEFAULT)
+        scene.create(ObjectKind.CYLINDER, "B", Transform(), ObjectMaterial.DEFAULT)
         val list = (Json.parse(success(runner.run(Command.InspectScene))) as Map<*, *>)["objects"] as List<*>
         assertEquals(2, list.size)
         assertEquals("cylinder", (list[1] as Map<*, *>)["kind"])

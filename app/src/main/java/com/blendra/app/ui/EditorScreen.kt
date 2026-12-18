@@ -209,6 +209,7 @@ fun EditorScreen(binaries: MaterialBinaries) {
                     onSelect = { session?.select(it) },
                     onToggleVisible = { id, visible -> session?.setVisible(id, visible) },
                     onRename = { id, name -> session?.rename(id, name) },
+                    onMaterial = { id, m -> session?.setMaterial(id, m) },
                     onStep = { mode, axis, dir ->
                         selected?.let { session?.setTransform(it.id, TransformEditor.step(it.transform, mode, axis, dir)) }
                     },

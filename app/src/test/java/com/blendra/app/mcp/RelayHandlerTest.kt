@@ -1,6 +1,7 @@
 package com.blendra.app.mcp
 
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
 import com.blendra.app.storage.Json
 import com.blendra.app.transform.Transform
@@ -9,24 +10,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private class MemScene : SceneControl {
-    val list = ArrayList<SceneObject>()
-    private var next = 1
-    override val objects get() = list.toList()
-    override fun create(kind: ObjectKind, name: String?, transform: Transform): SceneObject {
-        val o = SceneObject(next, name ?: kind.name, transform, 100 + next, kind); next++; list += o; return o
-    }
-    override fun delete(id: Int) = list.removeAll { it.id == id }
-    override fun setTransform(id: Int, transform: Transform): Boolean {
-        val i = list.indexOfFirst { it.id == id }
-        if (i < 0) return false
-        list[i] = list[i].copy(transform = transform); return true
-    }
-    override fun exportGlb(): ByteArray? = null
-}
-
 class RelayHandlerTest {
-    private val scene = MemScene()
+    private val scene = TestScene()
     private val asked = ArrayList<Pair<String, (Boolean) -> Unit>>()
     private val handler = RelayHandler(CommandRunner(scene)) { prompt, answer -> asked += prompt to answer }
     private val sent = ArrayList<String>()
@@ -68,7 +53,7 @@ class RelayHandlerTest {
     }
 
     @Test fun deleteWaitsForTheUserAndCanBeDenied() {
-        scene.create(ObjectKind.CUBE, "Keep", Transform())
+        scene.create(ObjectKind.CUBE, "Keep", Transform(), ObjectMaterial.DEFAULT)
         feed("""{"type":"command","id":"d1","tool":"delete_object","args":{"id":1}}""")
         assertTrue("nothing is sent before the user answers", sent.isEmpty())
         assertEquals(1, asked.size); assertTrue(asked[0].first.contains("Keep"))
@@ -80,7 +65,7 @@ class RelayHandlerTest {
     }
 
     @Test fun deleteRunsAfterTheUserAllows() {
-        scene.create(ObjectKind.CUBE, "Gone", Transform())
+        scene.create(ObjectKind.CUBE, "Gone", Transform(), ObjectMaterial.DEFAULT)
         feed("""{"type":"command","id":"d2","tool":"delete_object","args":{"id":1}}""")
         asked[0].second(true)
         assertEquals(true, last()["ok"]); assertEquals("d2", last()["id"])

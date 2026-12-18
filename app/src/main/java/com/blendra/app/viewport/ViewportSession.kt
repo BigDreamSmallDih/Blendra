@@ -1,6 +1,10 @@
 package com.blendra.app.viewport
 
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.view.PixelCopy
 import android.view.SurfaceView
 import com.blendra.app.camera.CameraController
 import com.blendra.app.camera.ScreenProjection
@@ -9,6 +13,7 @@ import com.blendra.app.edit.DeleteObject
 import com.blendra.app.edit.EditCommand
 import com.blendra.app.edit.EditHistory
 import com.blendra.app.edit.EditOps
+import com.blendra.app.edit.MaterialChange
 import com.blendra.app.edit.ObjectSpec
 import com.blendra.app.edit.RenameChange
 import com.blendra.app.edit.TransformChange
@@ -25,8 +30,11 @@ import com.blendra.app.render.EditorLighting
 import com.blendra.app.render.GroundGrid
 import com.blendra.app.render.RenderEngine
 import com.blendra.app.render.SelectionHighlight
+import com.blendra.app.mcp.CommandLimits
 import com.blendra.app.mcp.SceneControl
+import com.blendra.app.mcp.Screenshot
 import com.blendra.app.scene.ObjectKind
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneListener
 import com.blendra.app.scene.SceneManager
 import com.blendra.app.scene.SceneObject
@@ -69,12 +77,13 @@ class ViewportSession(binaries: MaterialBinaries) {
     /** Applies history commands to the real scene; the gizmo and UI keep working through the same listeners. */
     private val editOps = object : EditOps {
         override fun create(spec: ObjectSpec) {
-            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible)
+            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible, spec.material)
         }
         override fun remove(id: Int) { objects.remove(id) }
         override fun setTransform(id: Int, transform: Transform) { sceneManager.setTransform(id, transform) }
         override fun rename(id: Int, name: String) { sceneManager.rename(id, name) }
         override fun setVisible(id: Int, visible: Boolean) { sceneManager.setVisible(id, visible) }
+        override fun setMaterial(id: Int, material: ObjectMaterial) { sceneManager.setMaterial(id, material) }
         override fun select(id: Int?) = sceneManager.select(id)
     }
 
@@ -84,6 +93,7 @@ class ViewportSession(binaries: MaterialBinaries) {
     private var onViewChanged: ((ViewInfo) -> Unit)? = null
     private var lastViewInfo: ViewInfo? = null
     private var destroyed = false
+    private var surfaceView: SurfaceView? = null
 
     private val touchCallbacks = object : ViewportTouchHandler.Callbacks {
         override fun onOrbit(dxPx: Float, dyPx: Float) = cameraController.orbitBy(dxPx, dyPx)
@@ -178,10 +188,16 @@ class ViewportSession(binaries: MaterialBinaries) {
     }
 
     /** Copies the selected object next to itself and selects the copy. */
-    fun duplicateSelected(): SceneObject? {
-        val src = sceneManager.selectedId?.let { sceneManager[it] } ?: return null
+    fun duplicateSelected(): SceneObject? = sceneManager.selectedId?.let { duplicateObject(it) }
+
+    /** Copies an object (including its material) next to itself and selects the copy. */
+    fun duplicateObject(id: Int): SceneObject? {
+        val src = sceneManager[id] ?: return null
         val p = src.transform.position
-        val obj = objects.create(src.kind, src.transform.copy(position = Vec3(p.x + DUPLICATE_OFFSET, p.y, p.z)))
+        val obj = objects.create(
+            src.kind, src.transform.copy(position = Vec3(p.x + DUPLICATE_OFFSET, p.y, p.z)),
+            surface = src.material,
+        )
         sceneManager.select(obj.id)
         record(AddObject(obj.toSpec()))
         return obj
@@ -221,6 +237,50 @@ class ViewportSession(binaries: MaterialBinaries) {
         record(VisibilityChange(id, before, visible))
     }
 
+    fun setMaterial(id: Int, material: ObjectMaterial) {
+        val before = sceneManager[id]?.material ?: return
+        if (before == material) return
+        sceneManager.setMaterial(id, material)
+        record(MaterialChange(id, before, material))
+    }
+
+    /** Moves the camera to look from the given angles, optionally centred on an object. */
+    fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?) {
+        cameraController.snapTo(yawDegrees, pitchDegrees)
+        focusId?.let { sceneManager[it] }?.let { cameraController.focusOn(it.transform.position) }
+    }
+
+    /**
+     * Captures what the viewport shows, scaled to at most [CommandLimits.SCREENSHOT_MAX_WIDTH] pixels wide and
+     * compressed as JPEG. [done] gets null if the surface is not ready. Runs on the main thread.
+     */
+    fun captureViewport(done: (Screenshot?) -> Unit) {
+        val view = surfaceView
+        if (view == null || destroyed || !view.holder.surface.isValid || view.width <= 0 || view.height <= 0) {
+            done(null)
+            return
+        }
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        val main = Handler(Looper.getMainLooper())
+        PixelCopy.request(view, bitmap, { result ->
+            if (result != PixelCopy.SUCCESS) {
+                bitmap.recycle()
+                done(null)
+                return@request
+            }
+            val scale = minOf(1f, CommandLimits.SCREENSHOT_MAX_WIDTH.toFloat() / bitmap.width)
+            val out = if (scale < 1f) {
+                Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true)
+            } else bitmap
+            val bytes = java.io.ByteArrayOutputStream()
+            val ok = out.compress(Bitmap.CompressFormat.JPEG, 80, bytes)
+            val shot = if (ok) Screenshot(out.width, out.height, bytes.toByteArray()) else null
+            if (out !== bitmap) out.recycle()
+            bitmap.recycle()
+            done(shot)
+        }, main)
+    }
+
     fun undo(): Boolean = history.undo(editOps).also { pushSnapshot() }
 
     fun redo(): Boolean = history.redo(editOps).also { pushSnapshot() }
@@ -230,11 +290,14 @@ class ViewportSession(binaries: MaterialBinaries) {
      * own edits, so anything Claude does can be undone from Edit > Undo.
      */
     val remoteControl: SceneControl = object : SceneControl {
-        override val objects: List<SceneObject> get() = sceneManager.objects
+        private val session = this@ViewportSession
 
-        override fun create(kind: ObjectKind, name: String?, transform: Transform): SceneObject {
-            if (name != null) this@ViewportSession.objects.reserveName(name)
-            val obj = this@ViewportSession.objects.create(kind, transform, name)
+        override val objects: List<SceneObject> get() = sceneManager.objects
+        override val selectedId: Int? get() = sceneManager.selectedId
+
+        override fun create(kind: ObjectKind, name: String?, transform: Transform, material: ObjectMaterial): SceneObject {
+            if (name != null) session.objects.reserveName(name)
+            val obj = session.objects.create(kind, transform, name, surface = material)
             sceneManager.select(obj.id)
             record(AddObject(obj.toSpec()))
             return obj
@@ -242,18 +305,54 @@ class ViewportSession(binaries: MaterialBinaries) {
 
         override fun delete(id: Int): Boolean {
             val spec = sceneManager[id]?.toSpec() ?: return false
-            if (!this@ViewportSession.objects.remove(id)) return false
+            if (!session.objects.remove(id)) return false
             record(DeleteObject(spec))
             return true
         }
 
         override fun setTransform(id: Int, transform: Transform): Boolean {
             if (sceneManager[id] == null) return false
-            this@ViewportSession.setTransform(id, transform)
+            session.setTransform(id, transform)
             return true
         }
 
-        override fun exportGlb(): ByteArray? = this@ViewportSession.exportGlb()
+        override fun setMaterial(id: Int, material: ObjectMaterial): Boolean {
+            if (sceneManager[id] == null) return false
+            session.setMaterial(id, material)
+            return true
+        }
+
+        override fun rename(id: Int, name: String): Boolean {
+            if (sceneManager[id] == null) return false
+            session.objects.reserveName(name)
+            session.rename(id, name)
+            return true
+        }
+
+        override fun setVisible(id: Int, visible: Boolean): Boolean {
+            if (sceneManager[id] == null) return false
+            session.setVisible(id, visible)
+            return true
+        }
+
+        override fun duplicate(id: Int): SceneObject? = session.duplicateObject(id)
+
+        override fun select(id: Int?): Boolean {
+            if (id != null && sceneManager[id] == null) return false
+            sceneManager.select(id)
+            return true
+        }
+
+        override fun undo(): Boolean = session.undo()
+        override fun redo(): Boolean = session.redo()
+
+        override fun setCamera(yawDegrees: Float, pitchDegrees: Float, focusId: Int?): Boolean {
+            session.setCamera(yawDegrees, pitchDegrees, focusId)
+            return true
+        }
+
+        override fun exportGlb(): ByteArray? = session.exportGlb()
+        override fun screenshot(done: (Screenshot?) -> Unit) = session.captureViewport(done)
     }
 
     // ---- files -------------------------------------------------------------------------------
@@ -273,7 +372,7 @@ class ViewportSession(binaries: MaterialBinaries) {
         objects.resetNames()
         for (spec in specs) {
             objects.reserveName(spec.name)
-            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible)
+            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible, spec.material)
         }
         history.clear()
         pushSnapshot()
@@ -284,7 +383,7 @@ class ViewportSession(binaries: MaterialBinaries) {
     fun exportGlb(): ByteArray? {
         val meshes = HashMap<ObjectKind, MeshData>()
         val items = sceneManager.objects.filter { it.visible }.map {
-            ExportItem(it.name, it.transform, Primitives.baseName(it.kind), meshes.getOrPut(it.kind) { Primitives.mesh(it.kind) })
+            ExportItem(it.name, it.transform, Primitives.baseName(it.kind), meshes.getOrPut(it.kind) { Primitives.mesh(it.kind) }, it.material)
         }
         return if (items.isEmpty()) null else GlbExporter.export(items)
     }
@@ -308,12 +407,14 @@ class ViewportSession(binaries: MaterialBinaries) {
     // ---- lifecycle ---------------------------------------------------------------------------
 
     fun attachTo(surfaceView: SurfaceView) {
+        this.surfaceView = surfaceView
         density = surfaceView.resources.displayMetrics.density
         renderEngine.attachTo(surfaceView)
         surfaceView.setOnTouchListener(ViewportTouchHandler(surfaceView.context, touchCallbacks))
     }
 
     fun detachFrom(surfaceView: SurfaceView) {
+        if (this.surfaceView === surfaceView) this.surfaceView = null
         surfaceView.setOnTouchListener(null)
     }
 

@@ -1,6 +1,7 @@
 package com.blendra.app.storage
 
 import com.blendra.app.objects.MeshData
+import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.transform.RotationMath
 import com.blendra.app.transform.Transform
 import java.io.ByteArrayOutputStream
@@ -10,12 +11,18 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /** One object to export: its name, transform and mesh. Objects with the same [meshKey] share one glTF mesh. */
-class ExportItem(val name: String, val transform: Transform, val meshKey: String, val mesh: MeshData)
+class ExportItem(
+    val name: String,
+    val transform: Transform,
+    val meshKey: String,
+    val mesh: MeshData,
+    val material: ObjectMaterial = ObjectMaterial.DEFAULT,
+)
 
 /**
  * Writes a binary glTF 2.0 (.glb) file: one node per object (translation / rotation quaternion /
- * scale), a shared mesh per [ExportItem.meshKey] with POSITION, NORMAL and indices, and one
- * default PBR material. Coordinates stay Y-up, which is what glTF uses.
+ * scale), shared geometry per [ExportItem.meshKey] with POSITION, NORMAL and indices, and one PBR
+ * material per distinct [ExportItem.material]. Coordinates stay Y-up, which is what glTF uses.
  */
 object GlbExporter {
     private const val MAGIC = 0x46546C67   // "glTF"
@@ -27,7 +34,10 @@ object GlbExporter {
         val bufferViews = ArrayList<String>()
         val accessors = ArrayList<String>()
         val meshes = ArrayList<String>()
-        val meshIndex = LinkedHashMap<String, Int>()
+        val geometry = HashMap<String, Triple<Int, Int, Int>>() // meshKey -> POSITION, NORMAL, indices accessors
+        val meshIndex = LinkedHashMap<Pair<String, ObjectMaterial>, Int>()
+        val materialIndex = LinkedHashMap<ObjectMaterial, Int>()
+        val materials = ArrayList<String>()
 
         fun align4() { while (bin.size() % 4 != 0) bin.write(0) }
 
@@ -40,7 +50,7 @@ object GlbExporter {
         }
 
         for (item in items) {
-            if (item.meshKey in meshIndex) continue
+            if (item.meshKey in geometry) continue
             val m = item.mesh
             val n = m.vertexCount
 
@@ -82,16 +92,32 @@ object GlbExporter {
             accessors += "{\"bufferView\":$idxView,\"componentType\":5123,\"count\":${m.indices.size},\"type\":\"SCALAR\"}"
             val idxAcc = accessors.lastIndex
 
-            meshes += "{\"name\":${Json.quote(item.meshKey)},\"primitives\":[{\"attributes\":" +
-                "{\"POSITION\":$posAcc,\"NORMAL\":$nrmAcc},\"indices\":$idxAcc,\"material\":0,\"mode\":4}]}"
-            meshIndex[item.meshKey] = meshes.lastIndex
+            geometry[item.meshKey] = Triple(posAcc, nrmAcc, idxAcc)
         }
         align4()
+
+        // One glTF mesh per (geometry, material) pair; the accessors are shared.
+        for (item in items) {
+            val key = item.meshKey to item.material
+            if (key in meshIndex) continue
+            val matIdx = materialIndex.getOrPut(item.material) {
+                val c = item.material.linear()
+                materials += "{\"name\":${Json.quote(item.material.hex())},\"pbrMetallicRoughness\":{" +
+                    "\"baseColorFactor\":${floats(floatArrayOf(c[0], c[1], c[2], 1f))}," +
+                    "\"metallicFactor\":${Json.number(item.material.metallic)}," +
+                    "\"roughnessFactor\":${Json.number(item.material.roughness)}}}"
+                materials.lastIndex
+            }
+            val (posAcc, nrmAcc, idxAcc) = geometry.getValue(item.meshKey)
+            meshes += "{\"name\":${Json.quote(item.meshKey)},\"primitives\":[{\"attributes\":" +
+                "{\"POSITION\":$posAcc,\"NORMAL\":$nrmAcc},\"indices\":$idxAcc,\"material\":$matIdx,\"mode\":4}]}"
+            meshIndex[key] = meshes.lastIndex
+        }
 
         val nodes = items.map { item ->
             val t = item.transform
             val q = quaternion(RotationMath.fromEuler(t.rotationDegrees))
-            "{\"name\":${Json.quote(item.name)},\"mesh\":${meshIndex.getValue(item.meshKey)}," +
+            "{\"name\":${Json.quote(item.name)},\"mesh\":${meshIndex.getValue(item.meshKey to item.material)}," +
                 "\"translation\":${floats(floatArrayOf(t.position.x, t.position.y, t.position.z))}," +
                 "\"rotation\":${floats(q)}," +
                 "\"scale\":${floats(floatArrayOf(t.scale.x, t.scale.y, t.scale.z))}}"
@@ -108,8 +134,7 @@ object GlbExporter {
                 append(",\"accessors\":[").append(accessors.joinToString(",")).append(']')
                 append(",\"bufferViews\":[").append(bufferViews.joinToString(",")).append(']')
                 append(",\"buffers\":[{\"byteLength\":${bin.size()}}]")
-                append(",\"materials\":[{\"name\":\"Default\",\"pbrMetallicRoughness\":" +
-                    "{\"baseColorFactor\":[0.5,0.5,0.52,1],\"metallicFactor\":0,\"roughnessFactor\":0.55}}]")
+                append(",\"materials\":[").append(materials.joinToString(",")).append(']')
             }
             append('}')
         }

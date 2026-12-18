@@ -13,6 +13,8 @@ interface SceneListener {
 
     fun onVisibilityChanged(obj: SceneObject) {}
 
+    fun onMaterialChanged(obj: SceneObject) {}
+
     /** [previousId] / [currentId] are null when nothing was / is selected. */
     fun onSelectionChanged(previousId: Int?, currentId: Int?) {}
 }

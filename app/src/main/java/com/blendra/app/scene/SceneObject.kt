@@ -16,4 +16,5 @@ data class SceneObject(
     val entity: Int,
     val kind: ObjectKind,
     val visible: Boolean = true,
+    val material: ObjectMaterial = ObjectMaterial.DEFAULT,
 )
