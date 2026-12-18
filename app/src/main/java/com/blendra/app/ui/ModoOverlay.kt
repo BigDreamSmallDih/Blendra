@@ -54,7 +54,6 @@ private enum class ModoForm { BLOB, CUBE, SPHERE, CYLINDER }
 private val CELL = 3.dp
 private val ModoWidth = CELL * ModoSprite.columns
 private val ModoHeight = CELL * ModoSprite.height
-private val BodyFill = Color(0xFF17171A)
 private val Ink = Color(0xFFFFFFFF)
 
 /**
@@ -181,7 +180,6 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
 }
 
 private fun DrawScope.drawBlob(cell: Float, wiggle: Float) {
-    for ((c, r) in ModoSprite.fillCells) drawRect(BodyFill, Offset(c * cell, r * cell), Size(cell, cell))
     // Legs shuffle one cell sideways in turns while working.
     val shift = if (wiggle > 0.5f) cell else 0f
     for (r in 0 until ModoSprite.height) for (c in 0 until ModoSprite.columns) {
@@ -192,7 +190,7 @@ private fun DrawScope.drawBlob(cell: Float, wiggle: Float) {
     }
 }
 
-/** Modo as the 3D shape he is making: a simple outline with the same two eyes. */
+/** Modo as the 3D shape he is making: a simple outline (transparent inside) with the same two eyes. */
 private fun DrawScope.drawShape(form: ModoForm) {
     val stroke = Stroke(width = 3.dp.toPx())
     val pad = 4.dp.toPx()
@@ -202,19 +200,16 @@ private fun DrawScope.drawShape(form: ModoForm) {
         ModoForm.CUBE -> {
             val side = h - 2 * pad
             val left = (w - side) / 2
-            drawRect(BodyFill, Offset(left, pad), Size(side, side))
             drawRect(Ink, Offset(left, pad), Size(side, side), style = stroke)
         }
         ModoForm.SPHERE -> {
             val d = h - 2 * pad
-            drawCircle(BodyFill, d / 2, Offset(w / 2, h / 2))
             drawCircle(Ink, d / 2, Offset(w / 2, h / 2), style = stroke)
         }
         ModoForm.CYLINDER -> {
             val cw = w * 0.62f
             val left = (w - cw) / 2
             val r = androidx.compose.ui.geometry.CornerRadius(cw / 2, cw / 2)
-            drawRoundRect(BodyFill, Offset(left, pad), Size(cw, h - 2 * pad), r)
             drawRoundRect(Ink, Offset(left, pad), Size(cw, h - 2 * pad), r, style = stroke)
         }
         ModoForm.BLOB -> Unit
