@@ -23,9 +23,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +39,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.blendra.app.gizmo.EditorTool
 import com.blendra.app.material.MaterialBinaries
+import com.blendra.app.mcp.CommandRunner
+import com.blendra.app.mcp.RelayClient
+import com.blendra.app.mcp.RelayHandler
+import com.blendra.app.mcp.RelaySettings
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.storage.ProjectFile
 import com.blendra.app.transform.TransformEditor
@@ -70,6 +77,31 @@ fun EditorScreen(binaries: MaterialBinaries) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingOpen by remember { mutableStateOf<Uri?>(null) }
+
+    // ---- connection to Claude (MCP relay) ----
+    val relaySettings = remember { RelaySettings(context) }
+    var claudeStatus by remember { mutableStateOf<RelayClient.Status>(RelayClient.Status.Off) }
+    var showClaude by remember { mutableStateOf(false) }
+    class Ask(val prompt: String, val answer: (Boolean) -> Unit)
+    val asks = remember { mutableStateListOf<Ask>() }
+    val relayHandler = remember(session) {
+        session?.let { s ->
+            RelayHandler(CommandRunner(s.remoteControl)) { prompt, answer -> asks.add(Ask(prompt, answer)) }
+        }
+    }
+    val currentHandler by rememberUpdatedState(relayHandler)
+    val relay = remember {
+        RelayClient(
+            onFrame = { text, send -> currentHandler?.onMessage(text, send) },
+            onStatus = { claudeStatus = it },
+        )
+    }
+    DisposableEffect(Unit) { onDispose { relay.stop() } }
+    LaunchedEffect(session) {
+        if (session != null && relaySettings.enabled && relaySettings.url.isNotBlank() && relay.isIdle()) {
+            relay.start(relaySettings.url, relaySettings.token)
+        }
+    }
 
     fun openProject(uri: Uri) {
         scope.launch {
@@ -132,6 +164,8 @@ fun EditorScreen(binaries: MaterialBinaries) {
             onRedo = { session?.redo() },
             onOpenProject = { openLauncher.launch(arrayOf("*/*")) },
             onSaveProject = { saveLauncher.launch("Untitled.blendra.json") },
+            claudeStatus = claudeStatus,
+            onClaude = { showClaude = true },
             onExportGlb = {
                 if (scene.objects.none { it.visible }) toast(context, "Nothing visible to export")
                 else glbLauncher.launch("Untitled.glb")
@@ -192,6 +226,33 @@ fun EditorScreen(binaries: MaterialBinaries) {
             confirmButton = { TextButton(onClick = { session?.deleteSelected(); confirmDelete = false }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
+    }
+
+    if (showClaude) {
+        ClaudeConnectionDialog(
+            initialUrl = relaySettings.url,
+            initialToken = relaySettings.token,
+            status = claudeStatus,
+            onConnect = { url, token ->
+                relaySettings.url = url; relaySettings.token = token; relaySettings.enabled = true
+                relay.start(url, token)
+            },
+            onDisconnect = {
+                relaySettings.enabled = false
+                relay.stop()
+                // Anything still waiting for an answer is refused.
+                asks.toList().forEach { it.answer(false) }
+                asks.clear()
+            },
+            onDismiss = { showClaude = false },
+        )
+    }
+
+    asks.firstOrNull()?.let { ask ->
+        ClaudeConfirmDialog(ask.prompt) { accepted ->
+            asks.remove(ask)
+            ask.answer(accepted)
+        }
     }
 
     pendingOpen?.let { uri ->

@@ -79,5 +79,6 @@ dependencies {
     implementation(libs.gltfio.android)
     implementation(libs.filament.utils.android)
 
+    implementation(libs.okhttp)
     testImplementation(libs.junit)
 }

@@ -29,10 +29,19 @@ object CommandParser {
         }
     }
 
+    /** Validates a request whose JSON is already split into [tool] and [args] (as the relay sends it). */
+    fun parseRequest(tool: String, args: Any?): Result = try {
+        Result.Ok(build(mapOf("tool" to tool, "args" to args)))
+    } catch (e: Bad) {
+        Result.Invalid(e.message ?: "invalid request")
+    }
+
     private class Bad(message: String) : Exception(message)
 
-    private fun build(text: String): Command {
-        val root = Json.parse(text) as? Map<*, *> ?: throw Bad("request must be an object")
+    private fun build(text: String): Command =
+        build(Json.parse(text) as? Map<*, *> ?: throw Bad("request must be an object"))
+
+    private fun build(root: Map<*, *>): Command {
         val tool = root["tool"] as? String ?: throw Bad("missing tool")
         val args = when (val a = root["args"]) {
             null -> emptyMap<Any?, Any?>()

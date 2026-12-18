@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.blendra.app.mcp.RelayClient
 import com.blendra.app.scene.ObjectKind
 
 /** Top bar: app name, Blender-like menus (View, Select, Add, Object) and the mode label. */
@@ -37,6 +38,8 @@ fun Header(
     onOpenProject: () -> Unit,
     onSaveProject: () -> Unit,
     onExportGlb: () -> Unit,
+    claudeStatus: RelayClient.Status,
+    onClaude: () -> Unit,
     showGrid: Boolean,
     showPanel: Boolean,
     onAdd: (ObjectKind) -> Unit,
@@ -81,6 +84,13 @@ fun Header(
         MenuButton("Object") { close ->
             Item("Duplicate", enabled = hasSelection) { onDuplicate(); close() }
             Item("Delete", enabled = hasSelection) { onDelete(); close() }
+        }
+        Box(Modifier.fillMaxHeight().clickable(onClick = onClaude).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+            Text(
+                if (claudeStatus == RelayClient.Status.Connected) "Claude ●" else "Claude",
+                color = if (claudeStatus == RelayClient.Status.Connected) BlenderColors.Text else BlenderColors.TextDim,
+                fontSize = 12.sp,
+            )
         }
         Spacer(Modifier.weight(1f))
         HeaderIcon(IconKind.UNDO, canUndo, onUndo)
