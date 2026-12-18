@@ -68,7 +68,7 @@ sealed interface Command {
     data object ExportScene : Command
 
     /** A picture of the 3D viewport, as the user sees it. */
-    data object Screenshot : Command
+    data class Screenshot(val hideGrid: Boolean = false, val hideSelection: Boolean = true) : Command
 }
 
 /** Limits applied to every remote command. */

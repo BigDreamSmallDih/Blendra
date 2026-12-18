@@ -145,6 +145,8 @@ test("set_material and screenshot", async () => {
   const img = shot.content.find((x: any) => x.type === "image");
   assert.equal(img.mimeType, "image/jpeg");
   assert.equal(img.data, "AQID");
+  await c.callTool({ name: "screenshot", arguments: { hide_grid: true, hide_selection: false } });
+  assert.deepEqual(seen.pop(), { tool: "screenshot", args: { hide_grid: true, hide_selection: false } });
   assert.deepEqual(seen[0], { tool: "set_material", args: { id: 1, color: "#FF8800", roughness: 0.3 } });
   for (const args of [{ id: 1, color: "red" }, { id: 1, roughness: 2 }]) {
     let failed = false;

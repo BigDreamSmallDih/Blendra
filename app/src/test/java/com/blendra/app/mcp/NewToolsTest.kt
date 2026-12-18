@@ -47,7 +47,12 @@ class NewToolsParserTest {
         assertEquals(Command.SetCamera(0f, 0f, 4), ok("""{"tool":"set_camera","args":{"yaw":0,"pitch":0,"focus_id":4}}"""))
         assertEquals(Command.Undo, ok("""{"tool":"undo"}"""))
         assertEquals(Command.Redo, ok("""{"tool":"redo","args":{}}"""))
-        assertEquals(Command.Screenshot, ok("""{"tool":"screenshot"}"""))
+        assertEquals(Command.Screenshot(hideGrid = false, hideSelection = true), ok("""{"tool":"screenshot"}"""))
+        assertEquals(
+            Command.Screenshot(hideGrid = true, hideSelection = false),
+            ok("""{"tool":"screenshot","args":{"hide_grid":true,"hide_selection":false}}"""),
+        )
+        bad("""{"tool":"screenshot","args":{"hide_grid":"yes"}}""")
     }
 
     @Test fun rejectsBadValuesForTheOtherNewTools() {
@@ -123,7 +128,7 @@ class NewToolsRunnerTest {
     }
 
     @Test fun screenshotIsDeferredAndReturnsBase64() {
-        val outcome = runner.run(Command.Screenshot) as CommandRunner.Outcome.Deferred
+        val outcome = runner.run(Command.Screenshot()) as CommandRunner.Outcome.Deferred
         var result: CommandRunner.Outcome? = null
         outcome.start { result = it }
         val json = Json.parse(success(result!!)) as Map<*, *>
@@ -133,10 +138,10 @@ class NewToolsRunnerTest {
     @Test fun screenshotFailuresAreReported() {
         scene.shot = null
         var result: CommandRunner.Outcome? = null
-        (runner.run(Command.Screenshot) as CommandRunner.Outcome.Deferred).start { result = it }
+        (runner.run(Command.Screenshot()) as CommandRunner.Outcome.Deferred).start { result = it }
         assertTrue(result is CommandRunner.Outcome.Failure)
         scene.shot = Screenshot(1, 1, ByteArray(CommandLimits.MAX_SCREENSHOT_BYTES + 1))
-        (runner.run(Command.Screenshot) as CommandRunner.Outcome.Deferred).start { result = it }
+        (runner.run(Command.Screenshot()) as CommandRunner.Outcome.Deferred).start { result = it }
         assertTrue(result is CommandRunner.Outcome.Failure)
     }
 }

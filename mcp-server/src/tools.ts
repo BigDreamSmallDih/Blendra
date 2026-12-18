@@ -132,11 +132,15 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
   server.tool(
     "screenshot",
     "Take a picture of the 3D viewport exactly as the user sees it (JPEG, up to 1024 px wide). " +
-      "The app must be open in the foreground.",
-    {},
-    async (): Promise<ToolResult> => {
+      "The app must be open in the foreground. By default the selection box and orange tint are hidden " +
+      "so the picture shows the model itself; set hide_grid to also remove the ground grid.",
+    {
+      hide_grid: z.boolean().optional().describe("Hide the ground grid in the picture (default false)"),
+      hide_selection: z.boolean().optional().describe("Hide the selection box and tint (default true)"),
+    },
+    async (args): Promise<ToolResult> => {
       try {
-        const r = (await hub.call("screenshot", {}, SCREENSHOT_TIMEOUT_MS)) as {
+        const r = (await hub.call("screenshot", args, SCREENSHOT_TIMEOUT_MS)) as {
           base64?: unknown;
           width?: unknown;
           height?: unknown;

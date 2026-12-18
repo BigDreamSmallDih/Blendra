@@ -49,5 +49,11 @@ class TestScene : SceneControl {
     }
     override fun frameAll(): Boolean { framed++; return list.isNotEmpty() }
     override fun exportGlb() = glb
-    override fun screenshot(done: (Screenshot?) -> Unit) = done(shot)
+    var lastShotHideGrid: Boolean? = null
+    var lastShotHideSelection: Boolean? = null
+    override fun screenshot(hideGrid: Boolean, hideSelection: Boolean, done: (Screenshot?) -> Unit) {
+        lastShotHideGrid = hideGrid
+        lastShotHideSelection = hideSelection
+        done(shot)
+    }
 }

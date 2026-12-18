@@ -93,7 +93,13 @@ object CommandParser {
             }
             "undo" -> { only(args); Command.Undo }
             "redo" -> { only(args); Command.Redo }
-            "screenshot" -> { only(args); Command.Screenshot }
+            "screenshot" -> {
+                only(args, "hide_grid", "hide_selection")
+                Command.Screenshot(
+                    hideGrid = flag(args, "hide_grid", false),
+                    hideSelection = flag(args, "hide_selection", true),
+                )
+            }
             "delete_object" -> {
                 only(args, "id")
                 Command.DeleteObject(id(args))
@@ -160,6 +166,11 @@ object CommandParser {
         val f = d.toFloat()
         if (f < min || f > max) throw Bad("$key must be between $min and $max")
         return f
+    }
+
+    private fun flag(args: Map<*, *>, key: String, default: Boolean): Boolean {
+        if (!args.containsKey(key) || args[key] == null) return default
+        return args[key] as? Boolean ?: throw Bad("$key must be true or false")
     }
 
     private fun id(args: Map<*, *>, key: String = "id"): Int {

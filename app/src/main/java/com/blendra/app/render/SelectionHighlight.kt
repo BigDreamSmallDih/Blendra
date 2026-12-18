@@ -30,20 +30,31 @@ class SelectionHighlight(
         sceneManager.addListener(this)
     }
 
+    /** While true the tint and the outline box are hidden (used for clean screenshots). */
+    var suppressed: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            val id = sceneManager.selectedId ?: return
+            val obj = sceneManager[id] ?: return
+            objects.setHighlighted(id, !value)
+            outline.isVisible = !value && obj.visible
+        }
+
     override fun onSelectionChanged(previousId: Int?, currentId: Int?) {
         previousId?.let { objects.setHighlighted(it, false) }
         val obj = currentId?.let { sceneManager[it] }
         if (obj == null) {
             outline.isVisible = false
         } else {
-            objects.setHighlighted(obj.id, true)
+            objects.setHighlighted(obj.id, !suppressed)
             placeOutline(obj)
-            outline.isVisible = obj.visible
+            outline.isVisible = obj.visible && !suppressed
         }
     }
 
     override fun onVisibilityChanged(obj: SceneObject) {
-        if (obj.id == sceneManager.selectedId) outline.isVisible = obj.visible
+        if (obj.id == sceneManager.selectedId) outline.isVisible = obj.visible && !suppressed
     }
 
     override fun onTransformChanged(obj: SceneObject) {

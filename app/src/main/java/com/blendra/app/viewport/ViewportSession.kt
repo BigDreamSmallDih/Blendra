@@ -275,15 +275,42 @@ class ViewportSession(binaries: MaterialBinaries) {
      * Captures what the viewport shows, scaled to at most [CommandLimits.SCREENSHOT_MAX_WIDTH] pixels wide and
      * compressed as JPEG. [done] gets null if the surface is not ready. Runs on the main thread.
      */
-    fun captureViewport(done: (Screenshot?) -> Unit) {
+    fun captureViewport(hideGrid: Boolean = false, hideSelection: Boolean = true, done: (Screenshot?) -> Unit) {
         val view = surfaceView
         if (view == null || destroyed || !view.holder.surface.isValid || view.width <= 0 || view.height <= 0) {
+            done(null)
+            return
+        }
+        // Hide the editor overlays, wait two frames so the change reaches the surface, capture, then restore.
+        val gridWas = grid.isVisible
+        if (hideGrid) grid.isVisible = false
+        if (hideSelection) highlight.suppressed = true
+        fun restore() {
+            if (destroyed) return
+            if (hideGrid) grid.isVisible = gridWas
+            if (hideSelection) highlight.suppressed = false
+        }
+        val choreographer = android.view.Choreographer.getInstance()
+        var framesLeft = if (hideGrid || hideSelection) 2 else 0
+        val step = object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                if (framesLeft-- > 0 && !destroyed) choreographer.postFrameCallback(this)
+                else copyViewport(view, ::restore, done)
+            }
+        }
+        if (framesLeft > 0) choreographer.postFrameCallback(step) else copyViewport(view, ::restore, done)
+    }
+
+    private fun copyViewport(view: SurfaceView, restore: () -> Unit, done: (Screenshot?) -> Unit) {
+        if (destroyed || !view.holder.surface.isValid) {
+            restore()
             done(null)
             return
         }
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         val main = Handler(Looper.getMainLooper())
         PixelCopy.request(view, bitmap, { result ->
+            restore()
             if (result != PixelCopy.SUCCESS) {
                 bitmap.recycle()
                 done(null)
@@ -383,7 +410,8 @@ class ViewportSession(binaries: MaterialBinaries) {
         override fun frameAll(): Boolean = session.frameAll()
 
         override fun exportGlb(): ByteArray? = session.exportGlb()
-        override fun screenshot(done: (Screenshot?) -> Unit) = session.captureViewport(done)
+        override fun screenshot(hideGrid: Boolean, hideSelection: Boolean, done: (Screenshot?) -> Unit) =
+            session.captureViewport(hideGrid, hideSelection, done)
     }
 
     // ---- files -------------------------------------------------------------------------------

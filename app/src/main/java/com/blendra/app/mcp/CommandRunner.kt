@@ -30,7 +30,7 @@ interface SceneControl {
     /** Binary glTF of the visible objects, or null when there is nothing to export. */
     fun exportGlb(): ByteArray?
     /** Captures the viewport; calls [done] once (with null on failure), possibly later and on the main thread. */
-    fun screenshot(done: (Screenshot?) -> Unit)
+    fun screenshot(hideGrid: Boolean, hideSelection: Boolean, done: (Screenshot?) -> Unit)
 }
 
 /**
@@ -65,7 +65,7 @@ class CommandRunner(private val scene: SceneControl) {
         Command.Redo -> Outcome.Success("{\"redone\":${scene.redo()}}")
         Command.InspectScene -> Outcome.Success(inspect())
         Command.ExportScene -> export()
-        Command.Screenshot -> screenshot()
+        is Command.Screenshot -> screenshot(command)
     }
 
     private fun createMany(c: Command.CreateObjects): Outcome {
@@ -131,8 +131,8 @@ class CommandRunner(private val scene: SceneControl) {
         return Outcome.Success("{\"camera\":{\"yaw\":${Json.number(c.yawDegrees)},\"pitch\":${Json.number(c.pitchDegrees)}}}")
     }
 
-    private fun screenshot(): Outcome = Outcome.Deferred { done ->
-        scene.screenshot { shot ->
+    private fun screenshot(c: Command.Screenshot): Outcome = Outcome.Deferred { done ->
+        scene.screenshot(c.hideGrid, c.hideSelection) { shot ->
             done(
                 when {
                     shot == null -> Outcome.Failure("could not capture the viewport (is the app in the foreground?)")
