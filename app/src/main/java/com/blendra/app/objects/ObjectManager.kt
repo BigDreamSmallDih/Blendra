@@ -70,8 +70,8 @@ class ObjectManager(
             .boundingBox(Box(0f, 0f, 0f, 0.5f, 0.5f, 0.5f))
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, buffers.vertices, buffers.indices)
             .material(0, material)
-            .castShadows(false)
-            .receiveShadows(false)
+            .castShadows(true)
+            .receiveShadows(true)
             .build(engine, entity)
 
         val tm = engine.transformManager

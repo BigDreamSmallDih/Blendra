@@ -20,29 +20,49 @@ class EditorLighting(private val engine: Engine, private val scene: FilamentScen
 
     private val lights = IntArray(2)
     private val indirectLight: IndirectLight
+    private val sky: SkyEnvironment?
 
     init {
         lights[0] = directional(
             color = floatArrayOf(1.0f, 0.96f, 0.90f), lux = 55_000f, direction = floatArrayOf(-0.45f, -1.0f, -0.60f),
+            shadows = true,
         )
         lights[1] = directional(
             color = floatArrayOf(0.75f, 0.85f, 1.0f), lux = 14_000f, direction = floatArrayOf(0.60f, -0.35f, 0.70f),
         )
-        indirectLight = IndirectLight.Builder()
+        // The procedural sky gives shading and metal reflections; fall back to flat ambient if it cannot be built.
+        sky = SkyEnvironment.create(engine)
+        indirectLight = sky?.light ?: IndirectLight.Builder()
             .irradiance(1, floatArrayOf(1f, 1f, 1f))
             .intensity(18_000f)
             .build(engine)
         scene.indirectLight = indirectLight
     }
 
-    private fun directional(color: FloatArray, lux: Float, direction: FloatArray): Int {
+    /** True when the procedural sky is active (false means the flat-ambient fallback). */
+    val hasSky: Boolean get() = sky != null
+
+    /** Soft shadows from the key light. Costs GPU time, so it can be turned off on weak devices. */
+    var shadows: Boolean = true
+        set(value) {
+            field = value
+            val lm = engine.lightManager
+            lm.setShadowCaster(lm.getInstance(lights[0]), value)
+        }
+
+    private fun directional(color: FloatArray, lux: Float, direction: FloatArray, shadows: Boolean = false): Int {
         val len = sqrt(direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2])
         val entity = EntityManager.get().create()
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
             .color(color[0], color[1], color[2])
             .intensity(lux)
             .direction(direction[0] / len, direction[1] / len, direction[2] / len)
-            .castShadows(false)
+            .castShadows(shadows)
+            .shadowOptions(LightManager.ShadowOptions().apply {
+                mapSize = 1024
+                shadowCascades = 1
+                shadowFar = 60f
+            })
             .build(engine, entity)
         scene.addEntity(entity)
         return entity
@@ -50,7 +70,7 @@ class EditorLighting(private val engine: Engine, private val scene: FilamentScen
 
     fun destroy() {
         scene.indirectLight = null
-        engine.destroyIndirectLight(indirectLight)
+        if (sky != null) sky.destroy() else engine.destroyIndirectLight(indirectLight)
         for (e in lights) {
             scene.removeEntity(e)
             engine.destroyEntity(e)
