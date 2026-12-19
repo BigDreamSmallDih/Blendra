@@ -17,3 +17,4 @@ id = "6d7a0a87c7e54e1ab92d286fc543e30d"
 
 [vars]
 ALLOWED_GITHUB_USERNAMES = "BigDreamSmallDih"
+GITHUB_CLIENT_ID = "Ov23liG54XVBixMFaXTC"
