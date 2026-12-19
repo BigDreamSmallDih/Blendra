@@ -19,6 +19,7 @@ data class Strings(
     val mcp: String, val openProject: String, val saveProject: String, val exportGlb: String, val settings: String,
     val undo: String, val redo: String, val resetView: String, val frameSelected: String, val grid: String,
     val sidePanel: String, val none: String, val cube: String, val sphere: String, val cylinder: String,
+    val cone: String, val torus: String, val capsule: String, val plane: String, val wedge: String,
     val duplicate: String, val delete: String, val objectMode: String,
     // viewport and panels
     val userPerspective: String, val collection: String, val sceneCollection: String, val noActiveObject: String,
@@ -51,6 +52,7 @@ val EnglishStrings = Strings(
     mcp = "MCP", openProject = "Open Project…", saveProject = "Save Project…", exportGlb = "Export GLB…", settings = "Settings…",
     undo = "Undo", redo = "Redo", resetView = "Reset View", frameSelected = "Frame Selected", grid = "Grid",
     sidePanel = "Side Panel", none = "None", cube = "Cube", sphere = "Sphere", cylinder = "Cylinder",
+    cone = "Cone", torus = "Torus", capsule = "Capsule", plane = "Plane", wedge = "Wedge",
     duplicate = "Duplicate", delete = "Delete", objectMode = "Object Mode",
     userPerspective = "User Perspective", collection = "Collection", sceneCollection = "Scene Collection",
     noActiveObject = "No active object", location = "Location", rotation = "Rotation", scale = "Scale",
@@ -76,6 +78,7 @@ val IndonesianStrings = Strings(
     mcp = "MCP", openProject = "Buka Project…", saveProject = "Simpan Project…", exportGlb = "Ekspor GLB…", settings = "Pengaturan…",
     undo = "Urungkan", redo = "Ulangi", resetView = "Reset Tampilan", frameSelected = "Fokus ke Pilihan", grid = "Grid",
     sidePanel = "Panel Samping", none = "Tidak ada", cube = "Kubus", sphere = "Bola", cylinder = "Silinder",
+    cone = "Kerucut", torus = "Torus", capsule = "Kapsul", plane = "Bidang", wedge = "Baji",
     duplicate = "Duplikat", delete = "Hapus", objectMode = "Mode Objek",
     userPerspective = "Perspektif Pengguna", collection = "Koleksi", sceneCollection = "Koleksi Scene",
     noActiveObject = "Tidak ada objek aktif", location = "Posisi", rotation = "Rotasi", scale = "Skala",

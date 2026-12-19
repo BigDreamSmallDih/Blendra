@@ -2,7 +2,7 @@ package com.blendra.app.scene
 
 import com.blendra.app.transform.Transform
 
-enum class ObjectKind { CUBE, SPHERE, CYLINDER }
+enum class ObjectKind { CUBE, SPHERE, CYLINDER, CONE, TORUS, PLANE, CAPSULE, WEDGE }
 
 /**
  * Immutable record of an object in the scene. It deliberately holds only the

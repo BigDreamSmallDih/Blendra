@@ -107,7 +107,9 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                 val shape = when (ev.kind) {
                     ObjectKind.CUBE -> ModoForm.CUBE
                     ObjectKind.SPHERE -> ModoForm.SPHERE
-                    ObjectKind.CYLINDER -> ModoForm.CYLINDER
+                    ObjectKind.CYLINDER, ObjectKind.CAPSULE, ObjectKind.CONE -> ModoForm.CYLINDER
+                    ObjectKind.TORUS -> ModoForm.SPHERE
+                    ObjectKind.PLANE, ObjectKind.WEDGE -> ModoForm.CUBE
                     null -> ModoForm.BLOB
                 }
                 if (ev.verb == RemoteVerb.CREATE && shape != ModoForm.BLOB) {

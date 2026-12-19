@@ -5,7 +5,7 @@ import { DeviceError, type DeviceCaller } from "./device.js";
 // These limits mirror app/.../mcp/CommandLimits.kt. The app enforces them again.
 const pos = z.number().min(-1000).max(1000);
 const rot = z.number().min(-36000).max(36000);
-const scl = z.number().min(0.1).max(20);
+const scl = z.number().min(0.1).max(200);
 const vec = <T extends z.ZodNumber>(n: T) => z.tuple([n, n, n]);
 const id = z.number().int().min(1);
 
@@ -39,7 +39,7 @@ async function run(hub: DeviceCaller, tool: string, args: unknown, timeoutMs: nu
 /** Registers the closed set of Blendra tools. There is deliberately no tool for files or commands. */
 export function registerTools(server: McpServer, hub: DeviceCaller): void {
   const createShape = {
-    kind: z.enum(["cube", "sphere", "cylinder"]),
+    kind: z.enum(["cube", "sphere", "cylinder", "cone", "torus", "plane", "capsule", "wedge"]),
     name: z.string().min(1).max(100).optional(),
     position: vec(pos).optional(),
     rotation: vec(rot).optional().describe("Euler angles in degrees (X, Y, Z)"),

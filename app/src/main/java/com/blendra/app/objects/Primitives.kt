@@ -8,11 +8,21 @@ object Primitives {
         ObjectKind.CUBE -> CubeGeometry.mesh()
         ObjectKind.SPHERE -> SphereGeometry.mesh()
         ObjectKind.CYLINDER -> CylinderGeometry.mesh()
+        ObjectKind.CONE -> ConeGeometry.mesh()
+        ObjectKind.TORUS -> TorusGeometry.mesh()
+        ObjectKind.PLANE -> PlaneGeometry.mesh()
+        ObjectKind.CAPSULE -> CapsuleGeometry.mesh()
+        ObjectKind.WEDGE -> WedgeGeometry.mesh()
     }
 
     fun baseName(kind: ObjectKind): String = when (kind) {
         ObjectKind.CUBE -> "Cube"
         ObjectKind.SPHERE -> "Sphere"
         ObjectKind.CYLINDER -> "Cylinder"
+        ObjectKind.CONE -> "Cone"
+        ObjectKind.TORUS -> "Torus"
+        ObjectKind.PLANE -> "Plane"
+        ObjectKind.CAPSULE -> "Capsule"
+        ObjectKind.WEDGE -> "Wedge"
     }
 }

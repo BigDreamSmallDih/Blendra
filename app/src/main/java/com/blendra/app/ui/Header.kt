@@ -83,6 +83,11 @@ fun Header(
             Item(s.cube) { onAdd(ObjectKind.CUBE); close() }
             Item(s.sphere) { onAdd(ObjectKind.SPHERE); close() }
             Item(s.cylinder) { onAdd(ObjectKind.CYLINDER); close() }
+            Item(s.cone) { onAdd(ObjectKind.CONE); close() }
+            Item(s.torus) { onAdd(ObjectKind.TORUS); close() }
+            Item(s.capsule) { onAdd(ObjectKind.CAPSULE); close() }
+            Item(s.plane) { onAdd(ObjectKind.PLANE); close() }
+            Item(s.wedge) { onAdd(ObjectKind.WEDGE); close() }
         }
         MenuButton(s.objectMenu) { close ->
             Item(s.duplicate, enabled = hasSelection) { onDuplicate(); close() }

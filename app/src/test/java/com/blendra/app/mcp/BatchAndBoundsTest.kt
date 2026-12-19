@@ -17,14 +17,14 @@ class BatchAndBoundsTest {
     private fun bad(text: String) = (CommandParser.parse(text) as? CommandParser.Result.Invalid)?.message ?: error("accepted: $text")
 
     @Test fun limitValuesAreAccepted() {
-        // 0.1 and 20 are the documented ends of the scale range; they must not be rejected by float rounding.
+        // 0.1 and 200 are the documented ends of the scale range; they must not be rejected by float rounding.
         ok("""{"tool":"create_object","args":{"kind":"cube","scale":[0.1,0.1,0.1]}}""")
-        ok("""{"tool":"create_object","args":{"kind":"cube","scale":[20,20,20]}}""")
+        ok("""{"tool":"create_object","args":{"kind":"cube","scale":[200,200,200]}}""")
         ok("""{"tool":"create_object","args":{"kind":"cube","position":[-1000,1000,0]}}""")
         ok("""{"tool":"set_material","args":{"id":1,"roughness":0,"metallic":1}}""")
         ok("""{"tool":"set_camera","args":{"yaw":-360,"pitch":85,"distance":1.5}}""")
         bad("""{"tool":"create_object","args":{"kind":"cube","scale":[0.09,1,1]}}""")
-        bad("""{"tool":"create_object","args":{"kind":"cube","scale":[20.1,1,1]}}""")
+        bad("""{"tool":"create_object","args":{"kind":"cube","scale":[200.1,1,1]}}""")
     }
 
     @Test fun batchParsesAndNamesTheBadEntry() {

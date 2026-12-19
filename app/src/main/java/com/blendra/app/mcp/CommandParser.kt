@@ -141,8 +141,8 @@ object CommandParser {
     }
 
     private fun kind(v: Any?): ObjectKind {
-        val s = (v as? String)?.uppercase() ?: throw Bad("kind must be cube, sphere or cylinder")
-        return ObjectKind.values().firstOrNull { it.name == s } ?: throw Bad("kind must be cube, sphere or cylinder")
+        val s = (v as? String)?.uppercase() ?: throw Bad("kind must be one of: cube, sphere, cylinder, cone, torus, plane, capsule, wedge")
+        return ObjectKind.values().firstOrNull { it.name == s } ?: throw Bad("kind must be one of: cube, sphere, cylinder, cone, torus, plane, capsule, wedge")
     }
 
     private fun name(v: Any?): String? {

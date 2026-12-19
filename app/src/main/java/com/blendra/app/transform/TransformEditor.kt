@@ -8,7 +8,7 @@ object TransformEditor {
     const val ROTATE_STEP = 15f
     const val SCALE_STEP = 0.1f
     const val MIN_SCALE = 0.1f
-    const val MAX_SCALE = 20f
+    const val MAX_SCALE = 200f
     const val MAX_POSITION = 1000f
 
     /** Value of [axis] (0 = X, 1 = Y, 2 = Z) for the given [mode]. */

@@ -108,7 +108,9 @@ private fun Outliner(scene: SceneSnapshot, onSelect: (Int) -> Unit, onToggleVisi
 private fun kindIcon(obj: SceneObject) = when (obj.kind) {
     ObjectKind.CUBE -> IconKind.CUBE
     ObjectKind.SPHERE -> IconKind.SPHERE
-    ObjectKind.CYLINDER -> IconKind.CYLINDER
+    ObjectKind.CYLINDER, ObjectKind.CAPSULE, ObjectKind.CONE -> IconKind.CYLINDER
+    ObjectKind.TORUS -> IconKind.SPHERE
+    ObjectKind.PLANE, ObjectKind.WEDGE -> IconKind.CUBE
 }
 
 @Composable
