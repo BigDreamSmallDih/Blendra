@@ -277,6 +277,7 @@ fun EditorScreen(
                 }
             }
         }
+    }
     if (showTour) ModoTour(targets) { showTour = false; settings.tourSeen = true }
     }
 
