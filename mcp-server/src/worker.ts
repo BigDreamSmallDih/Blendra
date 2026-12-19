@@ -20,7 +20,7 @@ const MCP_RESOURCE = "https://blendra.yosiznz4.workers.dev/mcp";
 const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
-const mcpApiHandler: ExportedHandler<Env> = {
+const mcpApiHandler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method !== "POST") {
       return json(405, { jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
@@ -57,7 +57,7 @@ const mcpApiHandler: ExportedHandler<Env> = {
   },
 };
 
-const defaultHandler: ExportedHandler<Env> = {
+const defaultHandler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
