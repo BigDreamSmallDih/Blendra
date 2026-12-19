@@ -1,79 +1,97 @@
-/// <reference types="@cloudflare/workers-types" />
 import { DurableObject } from "cloudflare:workers";
+import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { hasBearerWeb } from "./authWeb.js";
 import { DeviceError, type DeviceCaller } from "./device.js";
+import { handleGitHubOAuth, type OAuthEnv } from "./githubHandler.js";
 import { GUIDE, registerTools } from "./tools.js";
 
-/**
- * Cloudflare Workers entry (free plan, no card). Same behaviour as the Node server:
- *   /mcp     Streamable HTTP for Claude (Bearer MCP_TOKEN)
- *   /device  WebSocket for the Blendra app (Bearer DEVICE_TOKEN)
- *   /healthz open
- * A Durable Object holds the app's WebSocket so every request reaches the same connection.
- */
-interface Env {
-  MCP_TOKEN: string;
+interface Env extends OAuthEnv {
   DEVICE_TOKEN: string;
   RELAY: DurableObjectNamespace<DeviceRelay>;
 }
 
 const MAX_BODY_BYTES = 512 * 1024;
 const MAX_RESULT_CHARS = 4 * 1024 * 1024;
+const MCP_RESOURCE = "https://blendra.yosiznz4.workers.dev/mcp";
 
 const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
-export default {
+const mcpApiHandler: ExportedHandler<Env> = {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (env.MCP_TOKEN?.length < 24 || env.DEVICE_TOKEN?.length < 24 || env.MCP_TOKEN === env.DEVICE_TOKEN) {
-      return json(500, { error: "server is not configured: MCP_TOKEN and DEVICE_TOKEN need two different secrets of 24+ characters" });
+    if (request.method !== "POST") {
+      return json(405, { jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
     }
-    const url = new URL(request.url);
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) return json(400, { error: "invalid or too large JSON body" });
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return json(400, { error: "invalid or too large JSON body" });
+    }
+
     const relay = env.RELAY.get(env.RELAY.idFromName("relay"));
+    const caller: DeviceCaller = {
+      async call(tool, args, timeoutMs) {
+        const res = await relay.fetch("https://relay/call", {
+          method: "POST",
+          body: JSON.stringify({ tool, args, timeoutMs }),
+        });
+        const out = (await res.json()) as { ok: boolean; result?: unknown; error?: string };
+        if (!out.ok) throw new DeviceError(out.error ?? "The app rejected the command.");
+        return out.result;
+      },
+    };
+    const mcp = new McpServer({ name: "blendra", version: "0.2.0" }, { instructions: GUIDE });
+    registerTools(mcp, caller);
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+    await mcp.connect(transport);
+    return transport.handleRequest(request, { parsedBody: body });
+  },
+};
+
+const defaultHandler: ExportedHandler<Env> = {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
 
     if (url.pathname === "/healthz") return json(200, { ok: true });
 
     if (url.pathname === "/device") {
+      if (!env.DEVICE_TOKEN || env.DEVICE_TOKEN.length < 24) {
+        return json(500, { error: "server is not configured: DEVICE_TOKEN needs a secret of 24+ characters" });
+      }
       if (request.headers.get("Upgrade") !== "websocket") return json(426, { error: "websocket required" });
       if (!(await hasBearerWeb(request, env.DEVICE_TOKEN))) return json(401, { error: "unauthorized" });
+      const relay = env.RELAY.get(env.RELAY.idFromName("relay"));
       return relay.fetch(new Request("https://relay/connect", request));
     }
 
-    if (url.pathname === "/mcp") {
-      if (!(await hasBearerWeb(request, env.MCP_TOKEN))) {
-        return json(401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
-      }
-      if (request.method !== "POST") {
-        return json(405, { jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
-      }
-      const text = await request.text();
-      if (text.length > MAX_BODY_BYTES) return json(400, { error: "invalid or too large JSON body" });
-      let body: unknown;
-      try { body = JSON.parse(text); } catch { return json(400, { error: "invalid or too large JSON body" }); }
-
-      const caller: DeviceCaller = {
-        async call(tool, args, timeoutMs) {
-          const res = await relay.fetch("https://relay/call", {
-            method: "POST",
-            body: JSON.stringify({ tool, args, timeoutMs }),
-          });
-          const out = (await res.json()) as { ok: boolean; result?: unknown; error?: string };
-          if (!out.ok) throw new DeviceError(out.error ?? "The app rejected the command.");
-          return out.result;
-        },
-      };
-      const mcp = new McpServer({ name: "blendra", version: "0.2.0" }, { instructions: GUIDE });
-      registerTools(mcp, caller);
-      const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-      await mcp.connect(transport);
-      return transport.handleRequest(request, { parsedBody: body });
+    if (url.pathname === "/authorize" || url.pathname === "/callback") {
+      return handleGitHubOAuth(request, env);
     }
 
     return json(404, { error: "not found" });
   },
-} satisfies ExportedHandler<Env>;
+};
+
+export default new OAuthProvider<Env>({
+  apiRoute: "/mcp",
+  apiHandler: mcpApiHandler,
+  defaultHandler,
+  authorizeEndpoint: "/authorize",
+  tokenEndpoint: "/oauth/token",
+  clientRegistrationEndpoint: "/register",
+  scopesSupported: ["mcp:read", "mcp:write", "offline_access"],
+  resourceMetadata: {
+    resource: MCP_RESOURCE,
+  },
+});
 
 interface Pending {
   resolve: (r: { ok: boolean; result?: unknown; error?: string }) => void;
@@ -132,7 +150,11 @@ export class DeviceRelay extends DurableObject<Env> {
   webSocketMessage(_ws: WebSocket, message: string | ArrayBuffer): void {
     if (typeof message !== "string" || message.length > MAX_RESULT_CHARS) return;
     let m: Record<string, unknown>;
-    try { m = JSON.parse(message); } catch { return; }
+    try {
+      m = JSON.parse(message);
+    } catch {
+      return;
+    }
     if (typeof m !== "object" || m === null || m.type !== "result" || typeof m.id !== "string") return;
     const p = this.settle(m.id);
     if (!p) return;
