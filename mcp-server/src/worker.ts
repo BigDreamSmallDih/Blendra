@@ -1,3 +1,4 @@
+/// <reference types="@cloudflare/workers-types" />
 import { DurableObject } from "cloudflare:workers";
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
