@@ -4,7 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { hasBearerWeb } from "./authWeb.js";
 import { DeviceError, type DeviceCaller } from "./device.js";
-import { registerTools } from "./tools.js";
+import { GUIDE, registerTools } from "./tools.js";
 
 /**
  * Cloudflare Workers entry (free plan, no card). Same behaviour as the Node server:
@@ -64,7 +64,7 @@ export default {
           return out.result;
         },
       };
-      const mcp = new McpServer({ name: "blendra", version: "0.1.0" });
+      const mcp = new McpServer({ name: "blendra", version: "0.2.0" }, { instructions: GUIDE });
       registerTools(mcp, caller);
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       await mcp.connect(transport);

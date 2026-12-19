@@ -70,7 +70,7 @@ test("lists exactly the allow-listed tools", async () => {
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
     "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "delete_object", "duplicate_object", "export_scene",
-    "frame_all", "get_mesh", "inspect_scene", "redo", "rename_object",
+    "frame_all", "get_guide", "get_mesh", "inspect_scene", "redo", "rename_object",
     "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "transform_object", "undo", "update_mesh",
   ]);
   await c.close();
@@ -200,4 +200,15 @@ test("mesh tools forward valid input and reject invalid input", async () => {
   }
   assert.equal(seen.length, 4);
   await c.close(); ws.close();
+});
+
+test("the guide is served as a tool, a prompt and server instructions", async () => {
+  const c = await client();
+  const r: any = await c.callTool({ name: "get_guide", arguments: {} });
+  const text: string = r.content[0].text;
+  assert.ok(text.includes("Mesh Engine 1.0") && text.includes("Y is up"));
+  assert.ok((c.getInstructions() ?? "").includes("Blendra guide"));
+  const prompts = (await c.listPrompts()).prompts.map((p) => p.name);
+  assert.deepEqual(prompts, ["blendra_guide"]);
+  await c.close();
 });

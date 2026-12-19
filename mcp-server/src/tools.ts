@@ -1,6 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { DeviceError, type DeviceCaller } from "./device.js";
+import { GUIDE } from "./guide.js";
+
+export { GUIDE };
 
 // These limits mirror app/.../mcp/CommandLimits.kt. The app enforces them again.
 const pos = z.number().min(-1000).max(1000);
@@ -38,6 +41,16 @@ async function run(hub: DeviceCaller, tool: string, args: unknown, timeoutMs: nu
 
 /** Registers the closed set of Blendra tools. There is deliberately no tool for files or commands. */
 export function registerTools(server: McpServer, hub: DeviceCaller): void {
+  server.tool(
+    "get_guide",
+    "Read the Blendra guide first: coordinates, units, a good working loop, material and Mesh Engine tips. It needs no connection to the app.",
+    {},
+    async (): Promise<ToolResult> => ({ content: [{ type: "text", text: GUIDE }] }),
+  );
+
+  server.prompt("blendra_guide", "How to build well in Blendra (coordinates, workflow, Mesh Engine tips)", () => ({
+    messages: [{ role: "user", content: { type: "text", text: GUIDE } }],
+  }));
   const createShape = {
     kind: z.enum(["cube", "sphere", "cylinder", "cone", "torus", "plane", "capsule", "wedge"]),
     name: z.string().min(1).max(100).optional(),

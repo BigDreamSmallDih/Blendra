@@ -4,7 +4,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { WebSocketServer } from "ws";
 import { hasBearer } from "./auth.js";
 import { DeviceHub } from "./device.js";
-import { registerTools } from "./tools.js";
+import { GUIDE, registerTools } from "./tools.js";
 
 export interface Config {
   /** Secret the MCP client (Claude) sends as a Bearer token. */
@@ -95,7 +95,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, config: Config,
     const body = await readJson(req);
     if (body === undefined) return send(res, 400, { error: "invalid or too large JSON body" });
 
-    const mcp = new McpServer({ name: "blendra", version: "0.1.0" });
+    const mcp = new McpServer({ name: "blendra", version: "0.2.0" }, { instructions: GUIDE });
     registerTools(mcp, hub);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     res.on("close", () => {
