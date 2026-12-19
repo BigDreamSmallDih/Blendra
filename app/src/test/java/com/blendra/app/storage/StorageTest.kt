@@ -64,7 +64,7 @@ class ProjectFileTest {
         assertRejected("not json")
         assertRejected("[]")
         assertRejected(project(format = "other"))
-        assertRejected(project(version = 3))
+        assertRejected(project(version = 4))
         assertRejected(project(obj(kind = "TEAPOT")))
         assertRejected(project(obj(id = 0)))
         assertRejected(project(obj(id = 3), obj(id = 3)))

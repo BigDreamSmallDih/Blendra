@@ -19,7 +19,7 @@ interface Env {
   RELAY: DurableObjectNamespace<DeviceRelay>;
 }
 
-const MAX_BODY_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = 512 * 1024;
 const MAX_RESULT_CHARS = 4 * 1024 * 1024;
 
 const json = (status: number, body: unknown, headers: HeadersInit = {}) =>

@@ -69,8 +69,9 @@ test("lists exactly the allow-listed tools", async () => {
   const c = await client();
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
-    "create_object", "create_objects", "delete_object", "duplicate_object", "export_scene", "frame_all", "inspect_scene", "redo", "rename_object",
-    "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "transform_object", "undo",
+    "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "delete_object", "duplicate_object", "export_scene",
+    "frame_all", "get_mesh", "inspect_scene", "redo", "rename_object",
+    "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "transform_object", "undo", "update_mesh",
   ]);
   await c.close();
 });
@@ -172,4 +173,31 @@ test("a second app connection replaces the first and cancels its pending command
   const r2: any = await c.callTool({ name: "inspect_scene", arguments: {} });
   assert.deepEqual(JSON.parse(text(r2)), { objects: [] });
   await c.close(); first.close(); second.close();
+});
+
+test("mesh tools forward valid input and reject invalid input", async () => {
+  const seen: any[] = [];
+  const ws = await fakeDevice((tool, args) => { seen.push({ tool, args }); return { ok: true, result: { created: { id: 1 } } }; });
+  const c = await client();
+  const tri = { vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]], faces: [[0, 1, 2]] };
+  await c.callTool({ name: "create_mesh", arguments: { ...tri, smooth: true, name: "Tri" } });
+  await c.callTool({ name: "create_lathe", arguments: { profile: [[0, 0], [1, 0], [1, 2], [0, 2]], segments: 16 } });
+  await c.callTool({ name: "create_extrude", arguments: { outline: [[0, 0], [1, 0], [1, 1]], height: 2 } });
+  await c.callTool({ name: "get_mesh", arguments: { id: 1 } });
+  assert.deepEqual(seen.map((x) => x.tool), ["create_mesh", "create_lathe", "create_extrude", "get_mesh"]);
+  assert.deepEqual(seen[0].args, { ...tri, smooth: true, name: "Tri" });
+  const rejected = [
+    ["create_mesh", { vertices: [[0, 0, 0], [1, 0, 0], [0, 1000, 0]], faces: [[0, 1, 2]] }],
+    ["create_mesh", { vertices: tri.vertices, faces: [[0, 1]] }],
+    ["create_mesh", { vertices: tri.vertices, faces: [] }],
+    ["create_lathe", { profile: [[0, 0]] }],
+    ["create_extrude", { outline: [[0, 0], [1, 0], [1, 1]] }],
+  ] as const;
+  for (const [name, args] of rejected) {
+    let failed = false;
+    try { const r: any = await c.callTool({ name, arguments: args as any }); failed = r.isError === true; } catch { failed = true; }
+    assert.ok(failed, name + JSON.stringify(args));
+  }
+  assert.equal(seen.length, 4);
+  await c.close(); ws.close();
 });

@@ -13,7 +13,7 @@ export interface Config {
   deviceToken: string;
 }
 
-const MAX_BODY_BYTES = 64 * 1024;
+const MAX_BODY_BYTES = 512 * 1024;
 const MAX_FRAME_BYTES = 4 * 1024 * 1024; // a 2 MB export is ~2.7 MB as base64
 const PING_INTERVAL_MS = 20_000;
 

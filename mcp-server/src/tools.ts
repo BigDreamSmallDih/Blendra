@@ -177,6 +177,73 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
     (args) => run(hub, "delete_object", args, DELETE_TIMEOUT_MS),
   );
 
+  // ---- Mesh Engine 1.0 ---------------------------------------------------------------------------
+  const coord = z.number().min(-100).max(100);
+  const meshMaterial = {
+    name: z.string().min(1).max(100).optional(),
+    color: hexColor.optional(),
+    roughness: unit.optional(),
+    metallic: unit.optional(),
+  };
+  const meshGeometry = {
+    vertices: z.array(z.tuple([coord, coord, coord])).min(3).max(4000)
+      .describe("Vertex positions [x, y, z] in world units (y is up), each within +-100."),
+    faces: z.array(z.array(z.number().int().min(0)).min(3).max(8)).min(1).max(8000)
+      .describe("Faces as lists of vertex indices (3 to 8 per face, convex), counter-clockwise seen from OUTSIDE. Quads and polygons are split into triangles."),
+    smooth: z.boolean().optional().describe("Smooth shading with averaged normals (default false = flat facets)"),
+    double_sided: z.boolean().optional().describe("Also render the back of every face (use for flat sheets such as leaves, cloth, glass panes)"),
+  };
+
+  server.tool(
+    "create_mesh",
+    "Create a free-form mesh from vertices and faces (Mesh Engine 1.0). Use it for any shape the primitives cannot make. " +
+      "Coordinates are in world space; the object's pivot is the centre of the mesh's bounding box. Up to 4000 vertices and 8000 triangles. " +
+      "Check the result with `screenshot`; if it looks inside-out, reverse the vertex order of the faces.",
+    { ...meshMaterial, ...meshGeometry },
+    (args) => run(hub, "create_mesh", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "update_mesh",
+    "Replace the geometry of an existing mesh object (made by create_mesh, create_lathe or create_extrude). Same vertex/face format as create_mesh, in world space. Name and material are kept; the object's rotation is reset.",
+    { id, ...meshGeometry },
+    (args) => run(hub, "update_mesh", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "get_mesh",
+    "Read back a mesh object's vertices (world space) and triangle faces, so it can be edited and sent to update_mesh.",
+    { id },
+    (args) => run(hub, "get_mesh", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "create_lathe",
+    "Make a round object by spinning a profile around the vertical (Y) axis: vases, bottles, wheels, columns, cups, bowls, lamps. " +
+      "profile is a list of [radius, y] points from bottom to top. Start and end with radius 0 to close the shape, e.g. a cylinder: [[0,0],[1,0],[1,2],[0,2]].",
+    {
+      ...meshMaterial,
+      profile: z.array(z.tuple([z.number().min(0).max(100), coord])).min(2).max(64),
+      segments: z.number().int().min(3).max(64).optional().describe("Number of sides around the axis (default 24)"),
+      smooth: z.boolean().optional().describe("Smooth shading (default true)"),
+    },
+    (args) => run(hub, "create_lathe", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "create_extrude",
+    "Make a solid by pulling a flat outline straight up: walls, floor plans, letters, gears, signs, any prism. " +
+      "outline is a list of [x, z] points on the ground plane (concave is fine, must not cross itself), height is how tall, base_y where it starts.",
+    {
+      ...meshMaterial,
+      outline: z.array(z.tuple([coord, coord])).min(3).max(64),
+      height: z.number().min(0.01).max(100),
+      base_y: coord.optional(),
+      smooth: z.boolean().optional().describe("Smooth shading (default false)"),
+    },
+    (args) => run(hub, "create_extrude", args, READ_TIMEOUT_MS),
+  );
+
   server.tool(
     "inspect_scene",
     "List every object in the scene with its id, name, kind, transform, material and visibility, plus which one is selected.",
