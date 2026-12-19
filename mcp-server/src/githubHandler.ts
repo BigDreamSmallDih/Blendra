@@ -1,3 +1,4 @@
+/// <reference types="@cloudflare/workers-types" />
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
 export interface OAuthEnv {
