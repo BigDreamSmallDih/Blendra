@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the end-to-end tests against the Cloudflare Worker in a local workerd (`wrangler dev`).
+# Smoke-tests the Cloudflare Worker in a local workerd (`wrangler dev`): /mcp is OAuth-protected, so tool tests run on Node.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 M=$(printf 'm%.0s' {1..32}); D=$(printf 'd%.0s' {1..32})
@@ -8,4 +8,4 @@ PID=$!
 trap 'kill $PID 2>/dev/null || true; pkill -f workerd 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8787/healthz >/dev/null && break; sleep 1; done
 curl -sf http://127.0.0.1:8787/healthz >/dev/null || { cat /tmp/wrangler-dev.log; exit 1; }
-E2E_BASE=127.0.0.1:8787 npm test
+WORKER_BASE=127.0.0.1:8787 timeout 90 node --import tsx --test test/worker-smoke.test.ts
