@@ -92,6 +92,8 @@ fun EditorScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showTutorial by remember { mutableStateOf(false) }
     var showContributors by remember { mutableStateOf(false) }
+    val targets = remember { TourTargets() }
+    var showTour by remember { mutableStateOf(!settings.tourSeen) }
     var showModo by remember { mutableStateOf(settings.showModo) }
     val modoEvents = remember { kotlinx.coroutines.channels.Channel<com.blendra.app.viewport.RemoteActivity>(32, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -181,6 +183,7 @@ fun EditorScreen(
 
     val selected = scene.selected
 
+    Box(Modifier.fillMaxSize().background(BlenderColors.Header)) {
     Column(
         Modifier
             .fillMaxSize()
@@ -201,6 +204,8 @@ fun EditorScreen(
             onHome = { autosave?.flush(); onHome() },
             onTutorial = { showTutorial = true },
             onContributors = { showContributors = true },
+            onTour = { showTour = true },
+            targets = targets,
             onExportGlb = {
                 if (scene.objects.none { it.visible }) toast(context, str.nothingToExport)
                 else glbLauncher.launch("Untitled.glb")
@@ -217,8 +222,8 @@ fun EditorScreen(
             onTogglePanel = { showPanel = !showPanel },
         )
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            ToolBar(tool = tool, onTool = { tool = it })
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.fillMaxHeight().tourTarget(targets, "tools")) { ToolBar(tool = tool, onTool = { tool = it }) }
+            Box(Modifier.weight(1f).fillMaxHeight().tourTarget(targets, "viewport")) {
                 FilamentViewport(
                     binaries = binaries,
                     modifier = Modifier.fillMaxSize(),
@@ -252,11 +257,12 @@ fun EditorScreen(
                     NavigationGizmo(
                         basis = info.basis,
                         onSnap = { yaw, pitch -> session?.snapView(yaw, pitch) },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).tourTarget(targets, "gizmo"),
                     )
                 }
             }
             if (showPanel) {
+                Box(Modifier.fillMaxHeight().tourTarget(targets, "side")) {
                 SidePanel(
                     scene = scene,
                     onSelect = { session?.select(it) },
@@ -268,8 +274,10 @@ fun EditorScreen(
                     },
                     onEdit = { mode, axis -> editing = EditTarget(mode, axis) },
                 )
+                }
             }
         }
+    if (showTour) ModoTour(targets) { showTour = false; settings.tourSeen = true }
     }
 
     if (confirmDelete) {

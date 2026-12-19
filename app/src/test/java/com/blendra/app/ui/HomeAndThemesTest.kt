@@ -59,4 +59,14 @@ class HomeAndThemesTest {
         assertTrue(Templates.specs(Template.EMPTY).isEmpty())
         assertEquals(7, Templates.specs(Template.PLAYGROUND).size)
     }
+
+    @Test fun tourStepsAreComplete() {
+        val en = tourSteps(EnglishStrings)
+        val id = tourSteps(IndonesianStrings)
+        assertEquals(en.map { it.target }, id.map { it.target })
+        assertEquals(TourKeys.toSet(), en.map { it.target }.toSet())
+        assertEquals(en.size, en.map { it.target }.toSet().size)
+        for (step in en + id) assertTrue(step.title.isNotBlank() && step.body.length > 20)
+        assertNotEquals(tourLabel(EnglishStrings), tourLabel(IndonesianStrings))
+    }
 }

@@ -54,16 +54,19 @@ fun Header(
     onHome: () -> Unit,
     onTutorial: () -> Unit,
     onContributors: () -> Unit,
+    onTour: () -> Unit,
+    targets: TourTargets,
 ) {
     val s = LocalStrings.current
     Row(
-        Modifier.fillMaxWidth().height(30.dp).background(BlenderColors.Header),
+        Modifier.fillMaxWidth().height(32.dp).background(BlenderColors.Header),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
             Text("Blendra", color = BlenderColors.Text, fontSize = 12.sp)
         }
-        MenuButton(s.file) { close ->
+        MenuButton(s.file, Modifier.tourTarget(targets, "file")) { close ->
+            Item(tourLabel(s)) { onTour(); close() }
             Item(s.openProject) { onOpenProject(); close() }
             Item(s.saveProject) { onSaveProject(); close() }
             Item(s.exportGlb) { onExportGlb(); close() }
@@ -75,6 +78,7 @@ fun Header(
         MenuButton(s.edit) { close ->
             Item(s.undo, enabled = canUndo) { onUndo(); close() }
             Item(s.redo, enabled = canRedo) { onRedo(); close() }
+            Item(s.none, enabled = hasSelection) { onSelectNone(); close() }
         }
         MenuButton(s.view) { close ->
             Item(s.resetView) { onResetView(); close() }
@@ -82,10 +86,7 @@ fun Header(
             Item(check(showGrid, s.grid)) { onToggleGrid(); close() }
             Item(check(showPanel, s.sidePanel)) { onTogglePanel(); close() }
         }
-        MenuButton(s.select) { close ->
-            Item(s.none, enabled = hasSelection) { onSelectNone(); close() }
-        }
-        MenuButton(s.add) { close ->
+        MenuButton(s.add, Modifier.tourTarget(targets, "add")) { close ->
             Item(s.cube) { onAdd(ObjectKind.CUBE); close() }
             Item(s.sphere) { onAdd(ObjectKind.SPHERE); close() }
             Item(s.cylinder) { onAdd(ObjectKind.CYLINDER); close() }
@@ -99,7 +100,7 @@ fun Header(
             Item(s.duplicate, enabled = hasSelection) { onDuplicate(); close() }
             Item(s.delete, enabled = hasSelection) { onDelete(); close() }
         }
-        Box(Modifier.fillMaxHeight().clickable(onClick = onClaude).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxHeight().tourTarget(targets, "mcp").clickable(onClick = onClaude).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
             Text(
                 if (claudeStatus == RelayClient.Status.Connected) "${s.mcp} ●" else s.mcp,
                 color = if (claudeStatus == RelayClient.Status.Connected) BlenderColors.Text else BlenderColors.TextDim,
@@ -107,12 +108,12 @@ fun Header(
             )
         }
         Spacer(Modifier.weight(1f))
-        HeaderIcon(IconKind.UNDO, canUndo, onUndo)
-        HeaderIcon(IconKind.REDO, canRedo, onRedo)
-        Spacer(Modifier.width(8.dp))
-        Text(s.objectMode, color = BlenderColors.TextDim, fontSize = 12.sp)
+        Row(Modifier.tourTarget(targets, "undo")) {
+            HeaderIcon(IconKind.UNDO, canUndo, onUndo)
+            HeaderIcon(IconKind.REDO, canRedo, onRedo)
+        }
         Box(
-            Modifier.padding(horizontal = 6.dp).size(26.dp).clickable(onClick = onTogglePanel),
+            Modifier.padding(horizontal = 6.dp).size(26.dp).tourTarget(targets, "panel").clickable(onClick = onTogglePanel),
             contentAlignment = Alignment.Center,
         ) {
             BlenderIcon(IconKind.PANEL, if (showPanel) BlenderColors.Text else BlenderColors.TextDim, 16.dp)
@@ -134,9 +135,9 @@ private fun HeaderIcon(kind: IconKind, enabled: Boolean, onClick: () -> Unit) {
 private fun check(on: Boolean, label: String) = if (on) "✓  $label" else "     $label"
 
 @Composable
-private fun MenuButton(label: String, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+private fun MenuButton(label: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxHeight()) {
+    Box(Modifier.fillMaxHeight().then(modifier)) {
         Box(
             Modifier.fillMaxHeight().clickable { expanded = true }.padding(horizontal = 9.dp),
             contentAlignment = Alignment.Center,

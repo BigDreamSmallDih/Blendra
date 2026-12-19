@@ -20,6 +20,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("theme_chosen", false)
         set(v) { prefs.edit().putBoolean("theme_chosen", v).apply() }
 
+    /** False until the Modo tour has been shown (or skipped) once. */
+    var tourSeen: Boolean
+        get() = prefs.getBoolean("tour_seen", false)
+        set(v) { prefs.edit().putBoolean("tour_seen", v).apply() }
+
     var showModo: Boolean
         get() = prefs.getBoolean("show_modo", true)
         set(v) { prefs.edit().putBoolean("show_modo", v).apply() }
