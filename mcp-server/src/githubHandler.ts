@@ -1,0 +1,160 @@
+import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+
+export interface OAuthEnv {
+  OAUTH_KV: KVNamespace;
+  OAUTH_PROVIDER: OAuthHelpers;
+  GITHUB_CLIENT_ID: string;
+  GITHUB_CLIENT_SECRET: string;
+  ALLOWED_GITHUB_USERNAMES?: string;
+}
+
+const STATE_TTL_SECONDS = 600;
+
+function cookieName(isHttps: boolean): string {
+  return isHttps ? "__Host-blendra_gh_state" : "blendra_gh_state";
+}
+
+function readCookie(request: Request, name: string): string | null {
+  const raw = request.headers.get("Cookie");
+  if (!raw) return null;
+  for (const part of raw.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    if (k === name) return decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return null;
+}
+
+function clearCookie(isHttps: boolean): string {
+  return `${cookieName(isHttps)}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`;
+}
+
+export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promise<Response> {
+  const url = new URL(request.url);
+  const isHttps = url.protocol === "https:";
+
+  if (url.pathname === "/authorize" && request.method === "GET") {
+    let oauthRequest: AuthRequest;
+    try {
+      oauthRequest = await env.OAUTH_PROVIDER.parseAuthRequest(request);
+    } catch (err) {
+      return new Response(err instanceof Error ? err.message : "Invalid OAuth request", { status: 400 });
+    }
+
+    const state = crypto.randomUUID();
+    await env.OAUTH_KV.put(`gh_state:${state}`, JSON.stringify(oauthRequest), {
+      expirationTtl: STATE_TTL_SECONDS,
+    });
+
+    const ghAuth = new URL("https://github.com/login/oauth/authorize");
+    ghAuth.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
+    ghAuth.searchParams.set("redirect_uri", `${url.origin}/callback`);
+    ghAuth.searchParams.set("scope", "read:user");
+    ghAuth.searchParams.set("state", state);
+
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: ghAuth.toString(),
+        "Set-Cookie": `${cookieName(isHttps)}=${encodeURIComponent(state)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${STATE_TTL_SECONDS}${isHttps ? "; Secure" : ""}`,
+      },
+    });
+  }
+
+  if (url.pathname === "/callback" && request.method === "GET") {
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state");
+    const expectedState = readCookie(request, cookieName(isHttps));
+
+    if (!code || !state || !expectedState || state !== expectedState) {
+      return new Response("Invalid or expired OAuth state", {
+        status: 400,
+        headers: { "Set-Cookie": clearCookie(isHttps) },
+      });
+    }
+
+    const stored = await env.OAUTH_KV.get(`gh_state:${state}`);
+    await env.OAUTH_KV.delete(`gh_state:${state}`);
+    if (!stored) {
+      return new Response("OAuth session not found or already used", {
+        status: 400,
+        headers: { "Set-Cookie": clearCookie(isHttps) },
+      });
+    }
+
+    const oauthRequest = JSON.parse(stored) as AuthRequest;
+
+    const tokenResp = await fetch("https://github.com/login/oauth/access_token", {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: env.GITHUB_CLIENT_ID,
+        client_secret: env.GITHUB_CLIENT_SECRET,
+        code,
+        redirect_uri: `${url.origin}/callback`,
+      }),
+    });
+
+    const tokenData = (await tokenResp.json()) as {
+      access_token?: string;
+      error?: string;
+      error_description?: string;
+    };
+
+    if (!tokenResp.ok || !tokenData.access_token) {
+      return new Response(tokenData.error_description ?? tokenData.error ?? "GitHub token exchange failed", {
+        status: 400,
+        headers: { "Set-Cookie": clearCookie(isHttps) },
+      });
+    }
+
+    const userResp = await fetch("https://api.github.com/user", {
+      headers: {
+        Authorization: `Bearer ${tokenData.access_token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "blendra-mcp-worker",
+      },
+    });
+
+    if (!userResp.ok) {
+      return new Response("Failed to fetch GitHub user", {
+        status: 502,
+        headers: { "Set-Cookie": clearCookie(isHttps) },
+      });
+    }
+
+    const ghUser = (await userResp.json()) as { id: number; login: string; name: string | null };
+
+    const allowed = (env.ALLOWED_GITHUB_USERNAMES ?? "")
+      .split(",")
+      .map((u) => u.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (allowed.length > 0 && !allowed.includes(ghUser.login.toLowerCase())) {
+      return new Response(`Access denied for GitHub user "${ghUser.login}"`, {
+        status: 403,
+        headers: { "Set-Cookie": clearCookie(isHttps) },
+      });
+    }
+
+    const scope = oauthRequest.scope.length > 0 ? oauthRequest.scope : ["mcp:read", "mcp:write"];
+    const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
+      request: oauthRequest,
+      userId: String(ghUser.id),
+      metadata: { label: ghUser.login },
+      scope,
+      props: { userId: String(ghUser.id), login: ghUser.login, name: ghUser.name ?? ghUser.login },
+    });
+
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: redirectTo,
+        "Set-Cookie": clearCookie(isHttps),
+      },
+    });
+  }
+
+  return new Response("Not Found", { status: 404 });
+}
