@@ -15,6 +15,9 @@ interface SceneListener {
 
     fun onMaterialChanged(obj: SceneObject) {}
 
+    /** The geometry of a mesh object was replaced; its renderable must be rebuilt. */
+    fun onMeshChanged(obj: SceneObject) {}
+
     /** [previousId] / [currentId] are null when nothing was / is selected. */
     fun onSelectionChanged(previousId: Int?, currentId: Int?) {}
 }

@@ -67,6 +67,15 @@ sealed interface Command {
     data object InspectScene : Command
     data object ExportScene : Command
 
+    /** Mesh Engine 1.0: a free-form mesh described in world coordinates. */
+    class CreateMesh(val name: String?, val mesh: MeshSpec, val material: MaterialPatch?) : Command
+
+    /** Replaces the geometry of an existing mesh object (world coordinates, as `get_mesh` reports them). */
+    class UpdateMesh(val id: Int, val mesh: MeshSpec) : Command
+
+    /** Reads a mesh object's geometry back (world coordinates). */
+    data class GetMesh(val id: Int) : Command
+
     /** A picture of the 3D viewport, as the user sees it. */
     data class Screenshot(val hideGrid: Boolean = false, val hideSelection: Boolean = true) : Command
 }
@@ -80,7 +89,7 @@ object CommandLimits {
     const val MAX_ROTATION_DEGREES = 36_000f
     /** Largest GLB (bytes) that is returned to a remote client. */
     const val MAX_EXPORT_BYTES = 2 * 1024 * 1024
-    const val MAX_REQUEST_CHARS = 16 * 1024
+    const val MAX_REQUEST_CHARS = 256 * 1024
     /** Screenshots are scaled to at most this many pixels wide and sent as JPEG. */
     const val SCREENSHOT_MAX_WIDTH = 1024
     const val MAX_SCREENSHOT_BYTES = 1536 * 1024

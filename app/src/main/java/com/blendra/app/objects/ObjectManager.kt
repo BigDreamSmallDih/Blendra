@@ -2,6 +2,7 @@ package com.blendra.app.objects
 
 import com.blendra.app.material.MaterialLibrary
 import com.blendra.app.render.BufferUtil
+import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneListener
@@ -33,7 +34,7 @@ class ObjectManager(
     private val sceneManager: SceneManager,
 ) : SceneListener {
 
-    private class Resources(val entity: Int, val material: MaterialInstance)
+    private class Resources(val entity: Int, val material: MaterialInstance, var owned: MeshBuffers?)
     private class MeshBuffers(val vertices: VertexBuffer, val indices: IndexBuffer)
 
     private val resources = HashMap<Int, Resources>()
@@ -58,14 +59,30 @@ class ObjectManager(
         id: Int? = null,
         visible: Boolean = true,
         surface: ObjectMaterial = ObjectMaterial.DEFAULT,
+        mesh: CustomMesh? = null,
     ): SceneObject {
         check(!destroyed) { "ObjectManager destroyed" }
         require(id == null || sceneManager[id] == null) { "object id $id is already in use" }
-        val buffers = meshes.getOrPut(kind) { upload(Primitives.mesh(kind)) }
+        require((kind == ObjectKind.MESH) == (mesh != null)) { "only mesh objects carry a custom mesh" }
+        val owned = mesh?.let { upload(CustomMeshGeometry.toMeshData(it)) }
+        val buffers = owned ?: meshes.getOrPut(kind) { upload(Primitives.mesh(kind)) }
         val entity = EntityManager.get().create()
         val material = materials.lit.createInstance()
         apply(material, surface, highlighted = false)
 
+        buildRenderable(entity, buffers, material)
+
+        val tm = engine.transformManager
+        tm.create(entity)
+        tm.setTransform(tm.getInstance(entity), transform.toMatrix())
+        if (visible) scene.addEntity(entity)
+
+        val obj = sceneManager.register(name ?: names.next(Primitives.baseName(kind)), transform, entity, kind, id, visible, surface, mesh)
+        resources[obj.id] = Resources(entity, material, owned)
+        return obj
+    }
+
+    private fun buildRenderable(entity: Int, buffers: MeshBuffers, material: MaterialInstance) {
         RenderableManager.Builder(1)
             .boundingBox(Box(0f, 0f, 0f, 0.5f, 0.5f, 0.5f))
             .geometry(0, RenderableManager.PrimitiveType.TRIANGLES, buffers.vertices, buffers.indices)
@@ -73,15 +90,21 @@ class ObjectManager(
             .castShadows(true)
             .receiveShadows(true)
             .build(engine, entity)
+    }
 
-        val tm = engine.transformManager
-        tm.create(entity)
-        tm.setTransform(tm.getInstance(entity), transform.toMatrix())
-        if (visible) scene.addEntity(entity)
+    override fun onMeshChanged(obj: SceneObject) {
+        val r = resources[obj.id] ?: return
+        val mesh = obj.mesh ?: return
+        val fresh = upload(CustomMeshGeometry.toMeshData(mesh))
+        engine.renderableManager.destroy(r.entity)
+        buildRenderable(r.entity, fresh, r.material)
+        r.owned?.let { releaseBuffers(it) }
+        r.owned = fresh
+    }
 
-        val obj = sceneManager.register(name ?: names.next(Primitives.baseName(kind)), transform, entity, kind, id, visible, surface)
-        resources[obj.id] = Resources(entity, material)
-        return obj
+    private fun releaseBuffers(b: MeshBuffers) {
+        engine.destroyVertexBuffer(b.vertices)
+        engine.destroyIndexBuffer(b.indices)
     }
 
     /** Makes generated names avoid [name] (after loading a project). */
@@ -133,6 +156,7 @@ class ObjectManager(
         engine.destroyEntity(r.entity)
         EntityManager.get().destroy(r.entity)
         engine.destroyMaterialInstance(r.material)
+        r.owned?.let { releaseBuffers(it) }
     }
 
     /** Removes all objects, then frees the shared meshes. Call before destroying the Engine. */

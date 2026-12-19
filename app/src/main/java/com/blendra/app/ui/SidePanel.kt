@@ -110,7 +110,7 @@ private fun kindIcon(obj: SceneObject) = when (obj.kind) {
     ObjectKind.SPHERE -> IconKind.SPHERE
     ObjectKind.CYLINDER, ObjectKind.CAPSULE, ObjectKind.CONE -> IconKind.CYLINDER
     ObjectKind.TORUS -> IconKind.SPHERE
-    ObjectKind.PLANE, ObjectKind.WEDGE -> IconKind.CUBE
+    ObjectKind.PLANE, ObjectKind.WEDGE, ObjectKind.MESH -> IconKind.CUBE
 }
 
 @Composable

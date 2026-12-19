@@ -40,11 +40,12 @@ class SceneManager {
         id: Int? = null,
         visible: Boolean = true,
         material: ObjectMaterial = ObjectMaterial.DEFAULT,
+        mesh: CustomMesh? = null,
     ): SceneObject {
         require(id == null || id !in objectsById) { "object id $id is already in use" }
         val assigned = id ?: nextId
         nextId = maxOf(nextId, assigned + 1)
-        val obj = SceneObject(assigned, name, transform, entity, kind, visible, material)
+        val obj = SceneObject(assigned, name, transform, entity, kind, visible, material, mesh)
         objectsById[obj.id] = obj
         notify { it.onObjectAdded(obj) }
         return obj
@@ -87,6 +88,17 @@ class SceneManager {
         val updated = old.copy(material = material)
         objectsById[id] = updated
         notify { it.onMaterialChanged(updated) }
+        return true
+    }
+
+    /** Replaces the geometry of a mesh object and its transform (the new bounding box) in one step. */
+    fun replaceMesh(id: Int, mesh: CustomMesh, transform: Transform): Boolean {
+        val old = objectsById[id] ?: return false
+        if (old.kind != ObjectKind.MESH) return false
+        val updated = old.copy(mesh = mesh, transform = transform)
+        objectsById[id] = updated
+        notify { it.onMeshChanged(updated) }
+        notify { it.onTransformChanged(updated) }
         return true
     }
 

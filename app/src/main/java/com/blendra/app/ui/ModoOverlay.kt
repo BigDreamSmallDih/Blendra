@@ -109,7 +109,7 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                     ObjectKind.SPHERE -> ModoForm.SPHERE
                     ObjectKind.CYLINDER, ObjectKind.CAPSULE, ObjectKind.CONE -> ModoForm.CYLINDER
                     ObjectKind.TORUS -> ModoForm.SPHERE
-                    ObjectKind.PLANE, ObjectKind.WEDGE -> ModoForm.CUBE
+                    ObjectKind.PLANE, ObjectKind.WEDGE, ObjectKind.MESH -> ModoForm.CUBE
                     null -> ModoForm.BLOB
                 }
                 if (ev.verb == RemoteVerb.CREATE && shape != ModoForm.BLOB) {

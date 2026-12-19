@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrimitiveMeshTest {
-    private val kinds = ObjectKind.values().toList()
+    private val kinds = ObjectKind.values().filter { it != ObjectKind.MESH }
 
     @Test fun everyMeshIsWellFormedAndInsideUnitBox() {
         for (k in kinds) {

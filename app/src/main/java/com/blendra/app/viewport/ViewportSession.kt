@@ -15,6 +15,7 @@ import com.blendra.app.edit.EditCommand
 import com.blendra.app.edit.EditHistory
 import com.blendra.app.edit.EditOps
 import com.blendra.app.edit.MaterialChange
+import com.blendra.app.edit.MeshChange
 import com.blendra.app.edit.ObjectSpec
 import com.blendra.app.edit.RenameChange
 import com.blendra.app.edit.TransformChange
@@ -34,6 +35,8 @@ import com.blendra.app.render.SelectionHighlight
 import com.blendra.app.mcp.CommandLimits
 import com.blendra.app.mcp.SceneControl
 import com.blendra.app.mcp.Screenshot
+import com.blendra.app.objects.CustomMeshGeometry
+import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneListener
@@ -78,13 +81,14 @@ class ViewportSession(binaries: MaterialBinaries) {
     /** Applies history commands to the real scene; the gizmo and UI keep working through the same listeners. */
     private val editOps = object : EditOps {
         override fun create(spec: ObjectSpec) {
-            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible, spec.material)
+            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible, spec.material, spec.mesh)
         }
         override fun remove(id: Int) { objects.remove(id) }
         override fun setTransform(id: Int, transform: Transform) { sceneManager.setTransform(id, transform) }
         override fun rename(id: Int, name: String) { sceneManager.rename(id, name) }
         override fun setVisible(id: Int, visible: Boolean) { sceneManager.setVisible(id, visible) }
         override fun setMaterial(id: Int, material: ObjectMaterial) { sceneManager.setMaterial(id, material) }
+        override fun replaceMesh(id: Int, mesh: CustomMesh, transform: Transform) { sceneManager.replaceMesh(id, mesh, transform) }
         override fun select(id: Int?) = sceneManager.select(id)
     }
 
@@ -207,7 +211,7 @@ class ViewportSession(binaries: MaterialBinaries) {
         val p = src.transform.position
         val obj = objects.create(
             src.kind, src.transform.copy(position = Vec3(p.x + DUPLICATE_OFFSET, p.y, p.z)),
-            surface = src.material,
+            surface = src.material, mesh = src.mesh,
         )
         sceneManager.select(obj.id)
         record(AddObject(obj.toSpec()))
@@ -352,6 +356,25 @@ class ViewportSession(binaries: MaterialBinaries) {
             return obj
         }
 
+        override fun createMesh(name: String?, mesh: CustomMesh, transform: Transform, material: ObjectMaterial): SceneObject {
+            if (name != null) session.objects.reserveName(name)
+            val obj = session.objects.create(ObjectKind.MESH, transform, name, surface = material, mesh = mesh)
+            sceneManager.select(obj.id)
+            record(AddObject(obj.toSpec()))
+            announce(RemoteVerb.CREATE, obj)
+            return obj
+        }
+
+        override fun replaceMesh(id: Int, mesh: CustomMesh, transform: Transform): Boolean {
+            val before = sceneManager[id] ?: return false
+            val oldMesh = before.mesh ?: return false
+            if (!sceneManager.replaceMesh(id, mesh, transform)) return false
+            record(MeshChange(id, oldMesh, before.transform, mesh, transform))
+            sceneManager.select(id)
+            announce(RemoteVerb.OTHER, sceneManager[id])
+            return true
+        }
+
         override fun delete(id: Int): Boolean {
             val before = sceneManager[id] ?: return false
             val spec = before.toSpec()
@@ -431,7 +454,7 @@ class ViewportSession(binaries: MaterialBinaries) {
         objects.resetNames()
         for (spec in specs) {
             objects.reserveName(spec.name)
-            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible, spec.material)
+            objects.create(spec.kind, spec.transform, spec.name, spec.id, spec.visible, spec.material, spec.mesh)
         }
         history.clear()
         pushSnapshot()
@@ -442,7 +465,9 @@ class ViewportSession(binaries: MaterialBinaries) {
     fun exportGlb(): ByteArray? {
         val meshes = HashMap<ObjectKind, MeshData>()
         val items = sceneManager.objects.filter { it.visible }.map {
-            ExportItem(it.name, it.transform, Primitives.baseName(it.kind), meshes.getOrPut(it.kind) { Primitives.mesh(it.kind) }, it.material)
+            val custom = it.mesh
+            if (custom != null) ExportItem(it.name, it.transform, "${it.name}#${it.id}", CustomMeshGeometry.toMeshData(custom), it.material)
+            else ExportItem(it.name, it.transform, Primitives.baseName(it.kind), meshes.getOrPut(it.kind) { Primitives.mesh(it.kind) }, it.material)
         }
         return if (items.isEmpty()) null else GlbExporter.export(items)
     }

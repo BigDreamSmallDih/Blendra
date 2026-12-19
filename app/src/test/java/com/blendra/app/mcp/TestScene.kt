@@ -25,6 +25,13 @@ class TestScene : SceneControl {
         next++; list += o
         return o
     }
+    override fun createMesh(name: String?, mesh: com.blendra.app.scene.CustomMesh, transform: Transform, material: ObjectMaterial): SceneObject {
+        val o = SceneObject(next, name ?: "Mesh", transform, 100 + next, ObjectKind.MESH, material = material, mesh = mesh)
+        next++; list += o
+        return o
+    }
+    override fun replaceMesh(id: Int, mesh: com.blendra.app.scene.CustomMesh, transform: Transform): Boolean =
+        update(id) { it.copy(mesh = mesh, transform = transform) }
     override fun delete(id: Int) = list.removeAll { it.id == id }
     private fun update(id: Int, f: (SceneObject) -> SceneObject): Boolean {
         val i = list.indexOfFirst { it.id == id }

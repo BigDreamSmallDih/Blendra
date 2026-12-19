@@ -1,5 +1,6 @@
 package com.blendra.app.edit
 
+import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
@@ -13,9 +14,10 @@ data class ObjectSpec(
     val transform: Transform,
     val visible: Boolean,
     val material: ObjectMaterial = ObjectMaterial.DEFAULT,
+    val mesh: CustomMesh? = null,
 )
 
-fun SceneObject.toSpec() = ObjectSpec(id, name, kind, transform, visible, material)
+fun SceneObject.toSpec() = ObjectSpec(id, name, kind, transform, visible, material, mesh)
 
 /** The scene operations history commands are expressed in; implemented by the viewport session. */
 interface EditOps {
@@ -26,5 +28,6 @@ interface EditOps {
     fun rename(id: Int, name: String)
     fun setVisible(id: Int, visible: Boolean)
     fun setMaterial(id: Int, material: ObjectMaterial)
+    fun replaceMesh(id: Int, mesh: CustomMesh, transform: Transform)
     fun select(id: Int?)
 }

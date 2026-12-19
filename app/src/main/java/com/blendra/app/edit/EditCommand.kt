@@ -1,5 +1,6 @@
 package com.blendra.app.edit
 
+import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.transform.Transform
 
@@ -70,4 +71,20 @@ class MaterialChange(val id: Int, val before: ObjectMaterial, val after: ObjectM
     }
     override fun mergeWith(next: EditCommand): EditCommand? =
         if (next is MaterialChange && next.id == id) MaterialChange(id, before, next.after) else null
+}
+
+/** Replaced the geometry of a mesh object (Mesh Engine `update_mesh`). */
+class MeshChange(
+    val id: Int,
+    val beforeMesh: CustomMesh, val beforeTransform: Transform,
+    val afterMesh: CustomMesh, val afterTransform: Transform,
+) : EditCommand {
+    override fun undo(ops: EditOps) {
+        ops.replaceMesh(id, beforeMesh, beforeTransform)
+        ops.select(id)
+    }
+    override fun redo(ops: EditOps) {
+        ops.replaceMesh(id, afterMesh, afterTransform)
+        ops.select(id)
+    }
 }

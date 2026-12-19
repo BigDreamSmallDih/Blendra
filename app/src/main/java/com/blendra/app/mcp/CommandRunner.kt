@@ -1,5 +1,6 @@
 package com.blendra.app.mcp
 
+import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
@@ -16,6 +17,8 @@ interface SceneControl {
     val objects: List<SceneObject>
     val selectedId: Int?
     fun create(kind: ObjectKind, name: String?, transform: Transform, material: ObjectMaterial): SceneObject
+    fun createMesh(name: String?, mesh: CustomMesh, transform: Transform, material: ObjectMaterial): SceneObject
+    fun replaceMesh(id: Int, mesh: CustomMesh, transform: Transform): Boolean
     fun delete(id: Int): Boolean
     fun setTransform(id: Int, transform: Transform): Boolean
     fun setMaterial(id: Int, material: ObjectMaterial): Boolean
@@ -66,6 +69,9 @@ class CommandRunner(private val scene: SceneControl) {
         Command.InspectScene -> Outcome.Success(inspect())
         Command.ExportScene -> export()
         is Command.Screenshot -> screenshot(command)
+        is Command.CreateMesh -> createMesh(command)
+        is Command.UpdateMesh -> updateMesh(command)
+        is Command.GetMesh -> getMesh(command)
     }
 
     private fun createMany(c: Command.CreateObjects): Outcome {
@@ -90,6 +96,38 @@ class CommandRunner(private val scene: SceneControl) {
         )
         val material = c.material?.applyTo(ObjectMaterial.DEFAULT) ?: ObjectMaterial.DEFAULT
         return scene.create(c.kind, c.name, t, material)
+    }
+
+    private fun createMesh(c: Command.CreateMesh): Outcome {
+        if (scene.objects.size >= CommandLimits.MAX_OBJECTS) {
+            return Outcome.Failure("the scene is full (${CommandLimits.MAX_OBJECTS} objects)")
+        }
+        val placed = CustomMesh.place(c.mesh.positions, c.mesh.triangles, c.mesh.smooth, c.mesh.doubleSided)
+        val material = c.material?.applyTo(ObjectMaterial.DEFAULT) ?: ObjectMaterial.DEFAULT
+        return Outcome.Success("{\"created\":${describe(scene.createMesh(c.name, placed.mesh, placed.transform, material))}}")
+    }
+
+    private fun updateMesh(c: Command.UpdateMesh): Outcome = withObject(c.id) { obj ->
+        if (obj.mesh == null) return Outcome.Failure("object ${c.id} is not a custom mesh")
+        val placed = CustomMesh.place(c.mesh.positions, c.mesh.triangles, c.mesh.smooth, c.mesh.doubleSided)
+        if (!scene.replaceMesh(c.id, placed.mesh, placed.transform)) Outcome.Failure("could not update mesh ${c.id}") else updated(c.id)
+    }
+
+    private fun getMesh(c: Command.GetMesh): Outcome = withObject(c.id) { obj ->
+        val mesh = obj.mesh ?: return Outcome.Failure("object ${c.id} is not a custom mesh")
+        val w = mesh.worldPositions(obj.transform)
+        val sb = StringBuilder("{\"id\":${obj.id},\"vertices\":[")
+        for (i in 0 until mesh.vertexCount) {
+            if (i > 0) sb.append(',')
+            sb.append('[').append(Json.number(w[i * 3])).append(',').append(Json.number(w[i * 3 + 1])).append(',').append(Json.number(w[i * 3 + 2])).append(']')
+        }
+        sb.append("],\"faces\":[")
+        for (t in 0 until mesh.triangleCount) {
+            if (t > 0) sb.append(',')
+            sb.append('[').append(mesh.triangles[t * 3]).append(',').append(mesh.triangles[t * 3 + 1]).append(',').append(mesh.triangles[t * 3 + 2]).append(']')
+        }
+        sb.append("],\"smooth\":${mesh.smooth},\"double_sided\":${mesh.doubleSided}}")
+        Outcome.Success(sb.toString())
     }
 
     private fun delete(c: Command.DeleteObject): Outcome {
@@ -176,6 +214,7 @@ class CommandRunner(private val scene: SceneControl) {
             "\"rotation\":${v(t.rotationDegrees.x, t.rotationDegrees.y, t.rotationDegrees.z)}," +
             "\"scale\":${v(t.scale.x, t.scale.y, t.scale.z)},\"visible\":${o.visible}," +
             "\"material\":{\"color\":${Json.quote(o.material.hex())},\"roughness\":${Json.number(o.material.roughness)}," +
-            "\"metallic\":${Json.number(o.material.metallic)}}}"
+            "\"metallic\":${Json.number(o.material.metallic)}}" +
+            (o.mesh?.let { ",\"vertices\":${it.vertexCount},\"triangles\":${it.triangleCount}" } ?: "") + "}"
     }
 }

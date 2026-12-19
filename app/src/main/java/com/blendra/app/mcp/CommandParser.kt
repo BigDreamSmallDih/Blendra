@@ -1,5 +1,6 @@
 package com.blendra.app.mcp
 
+import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.storage.Json
@@ -117,6 +118,53 @@ object CommandParser {
                 }
                 c
             }
+            "create_mesh" -> {
+                only(args, "name", "vertices", "faces", "smooth", "double_sided", "color", "roughness", "metallic")
+                Command.CreateMesh(name(args["name"]), meshSpec(args), patch(args).takeUnless { it.isEmpty })
+            }
+            "update_mesh" -> {
+                only(args, "id", "vertices", "faces", "smooth", "double_sided")
+                Command.UpdateMesh(id(args), meshSpec(args))
+            }
+            "get_mesh" -> { only(args, "id"); Command.GetMesh(id(args)) }
+            "create_lathe" -> {
+                only(args, "name", "profile", "segments", "smooth", "color", "roughness", "metallic")
+                val raw = args["profile"] as? List<*> ?: throw Bad("profile must be a list of [radius, y]")
+                if (raw.size < 2 || raw.size > MAX_PROFILE_POINTS) throw Bad("profile needs 2 to $MAX_PROFILE_POINTS points")
+                val profile = raw.mapIndexed { i, p ->
+                    val l = p as? List<*> ?: throw Bad("profile[$i] must be [radius, y]")
+                    if (l.size != 2) throw Bad("profile[$i] must be [radius, y]")
+                    val r = pair(l[0], "profile[$i] radius", 0f, CustomMesh.MAX_COORD)
+                    val y = pair(l[1], "profile[$i] y", -CustomMesh.MAX_COORD, CustomMesh.MAX_COORD)
+                    floatArrayOf(r, y)
+                }
+                val segments = number(args, "segments", 3f, 64f)?.let {
+                    if (it != Math.floor(it.toDouble()).toFloat()) throw Bad("segments must be a whole number")
+                    it.toInt()
+                } ?: 24
+                val spec = MeshGenerators.lathe(profile, segments, flag(args, "smooth", true))
+                checkSize(spec)
+                Command.CreateMesh(name(args["name"]), spec, patch(args).takeUnless { it.isEmpty })
+            }
+            "create_extrude" -> {
+                only(args, "name", "outline", "height", "base_y", "smooth", "color", "roughness", "metallic")
+                val raw = args["outline"] as? List<*> ?: throw Bad("outline must be a list of [x, z]")
+                if (raw.size < 3 || raw.size > MAX_PROFILE_POINTS) throw Bad("outline needs 3 to $MAX_PROFILE_POINTS points")
+                val outline = raw.mapIndexed { i, p ->
+                    val l = p as? List<*> ?: throw Bad("outline[$i] must be [x, z]")
+                    if (l.size != 2) throw Bad("outline[$i] must be [x, z]")
+                    floatArrayOf(
+                        pair(l[0], "outline[$i] x", -CustomMesh.MAX_COORD, CustomMesh.MAX_COORD),
+                        pair(l[1], "outline[$i] z", -CustomMesh.MAX_COORD, CustomMesh.MAX_COORD),
+                    )
+                }
+                if (kotlin.math.abs(MeshGenerators.area(outline)) < 1e-6f) throw Bad("outline has no area")
+                val height = number(args, "height", 0.01f, CustomMesh.MAX_COORD, required = true)!!
+                val baseY = number(args, "base_y", -CustomMesh.MAX_COORD, CustomMesh.MAX_COORD) ?: 0f
+                val spec = MeshGenerators.extrude(outline, baseY, height, flag(args, "smooth", false))
+                checkSize(spec)
+                Command.CreateMesh(name(args["name"]), spec, patch(args).takeUnless { it.isEmpty })
+            }
             "inspect_scene" -> { only(args); Command.InspectScene }
             "export_scene" -> { only(args); Command.ExportScene }
             else -> throw Bad("unknown tool '${tool.take(40)}'")
@@ -135,6 +183,49 @@ object CommandParser {
         )
     }
 
+    private const val MAX_PROFILE_POINTS = 64
+
+    private fun pair(v: Any?, label: String, min: Float, max: Float): Float {
+        val f = (v as? Double ?: throw Bad("$label must be a number")).toFloat()
+        if (f < min || f > max) throw Bad("$label is out of range ($min to $max)")
+        return f
+    }
+
+    private fun checkSize(spec: MeshSpec) {
+        if (spec.vertexCount > CustomMesh.MAX_VERTICES || spec.triangleCount > CustomMesh.MAX_TRIANGLES) {
+            throw Bad("the mesh is too big (max ${CustomMesh.MAX_VERTICES} vertices, ${CustomMesh.MAX_TRIANGLES} triangles)")
+        }
+        if (spec.triangleCount == 0) throw Bad("the mesh has no faces")
+    }
+
+    /** vertices: [[x,y,z],...]; faces: [[i,j,k,...],...] (3 to 8 corners, counter-clockwise seen from outside, convex). */
+    private fun meshSpec(args: Map<*, *>): MeshSpec {
+        val rawV = args["vertices"] as? List<*> ?: throw Bad("vertices must be a list of [x, y, z]")
+        if (rawV.size < 3 || rawV.size > CustomMesh.MAX_VERTICES) throw Bad("vertices needs 3 to ${CustomMesh.MAX_VERTICES} points")
+        val pos = FloatArray(rawV.size * 3)
+        rawV.forEachIndexed { i, v ->
+            val l = v as? List<*> ?: throw Bad("vertices[$i] must be [x, y, z]")
+            if (l.size != 3) throw Bad("vertices[$i] must be [x, y, z]")
+            for (k in 0..2) pos[i * 3 + k] = pair(l[k], "vertices[$i]", -CustomMesh.MAX_COORD, CustomMesh.MAX_COORD)
+        }
+        val rawF = args["faces"] as? List<*> ?: throw Bad("faces must be a list of index lists")
+        if (rawF.isEmpty()) throw Bad("the mesh has no faces")
+        val tris = ArrayList<Int>()
+        rawF.forEachIndexed { i, f ->
+            val l = f as? List<*> ?: throw Bad("faces[$i] must be a list of vertex indices")
+            if (l.size < 3 || l.size > CustomMesh.MAX_FACE_SIZE) throw Bad("faces[$i] needs 3 to ${CustomMesh.MAX_FACE_SIZE} indices")
+            val idx = l.map {
+                val d = it as? Double ?: throw Bad("faces[$i] must contain whole numbers")
+                if (d != Math.floor(d) || d < 0 || d >= rawV.size) throw Bad("faces[$i] refers to a vertex that does not exist")
+                d.toInt()
+            }
+            if (idx.toSet().size != idx.size) throw Bad("faces[$i] repeats a vertex")
+            for (k in 1 until idx.size - 1) { tris += idx[0]; tris += idx[k]; tris += idx[k + 1] }
+            if (tris.size / 3 > CustomMesh.MAX_TRIANGLES) throw Bad("too many triangles (max ${CustomMesh.MAX_TRIANGLES})")
+        }
+        return MeshSpec(pos, tris.toIntArray(), flag(args, "smooth", false), flag(args, "double_sided", false))
+    }
+
     private fun only(args: Map<*, *>, vararg allowed: String) {
         val extra = args.keys.firstOrNull { it !in allowed }
         if (extra != null) throw Bad("unknown argument '${extra.toString().take(40)}'")
@@ -142,7 +233,7 @@ object CommandParser {
 
     private fun kind(v: Any?): ObjectKind {
         val s = (v as? String)?.uppercase() ?: throw Bad("kind must be one of: cube, sphere, cylinder, cone, torus, plane, capsule, wedge")
-        return ObjectKind.values().firstOrNull { it.name == s } ?: throw Bad("kind must be one of: cube, sphere, cylinder, cone, torus, plane, capsule, wedge")
+        return ObjectKind.values().firstOrNull { it.name == s && it != ObjectKind.MESH } ?: throw Bad("kind must be one of: cube, sphere, cylinder, cone, torus, plane, capsule, wedge")
     }
 
     private fun name(v: Any?): String? {

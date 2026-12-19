@@ -1,6 +1,7 @@
 package com.blendra.app.storage
 
 import com.blendra.app.edit.ObjectSpec
+import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.transform.Transform
@@ -18,8 +19,8 @@ import com.blendra.app.transform.Vec3
  */
 object ProjectFile {
     const val FORMAT = "blendra-project"
-    /** Version 2 adds per-object `material`. Version 1 files (no material) still load. */
-    const val VERSION = 2
+    /** Version 2 adds per-object `material`, version 3 adds free-form `mesh` objects. Older files still load. */
+    const val VERSION = 3
     const val MAX_OBJECTS = 5000
     const val MAX_NAME_LENGTH = 200
     /** Reject files larger than this before parsing. */
@@ -42,9 +43,38 @@ object ProjectFile {
                 .append(",\"roughness\":").append(Json.number(o.material.roughness))
                 .append(",\"metallic\":").append(Json.number(o.material.metallic)).append('}')
                 .append(",\"visible\":").append(o.visible)
-                .append('}')
+            o.mesh?.let { sb.append(",\"mesh\":").append(encodeMesh(it)) }
+            sb.append('}')
         }
         return sb.append("]}").toString()
+    }
+
+    private fun encodeMesh(m: CustomMesh): String {
+        val sb = StringBuilder("{\"v\":[")
+        m.vertices.forEachIndexed { i, f -> if (i > 0) sb.append(','); sb.append(Json.number(f)) }
+        sb.append("],\"t\":[")
+        m.triangles.forEachIndexed { i, t -> if (i > 0) sb.append(','); sb.append(t) }
+        return sb.append("],\"smooth\":").append(m.smooth).append(",\"double\":").append(m.doubleSided).append('}').toString()
+    }
+
+    private fun decodeMesh(raw: Any?, index: Int): CustomMesh {
+        val m = raw as? Map<*, *> ?: throw ProjectFormatException("object $index is a mesh but has no mesh data")
+        val v = m["v"] as? List<*> ?: throw ProjectFormatException("object $index: mesh has no vertices")
+        val t = m["t"] as? List<*> ?: throw ProjectFormatException("object $index: mesh has no triangles")
+        if (v.isEmpty() || v.size % 3 != 0 || v.size > CustomMesh.MAX_VERTICES * 3) throw ProjectFormatException("object $index: bad mesh vertex count")
+        if (t.isEmpty() || t.size % 3 != 0 || t.size > CustomMesh.MAX_TRIANGLES * 3) throw ProjectFormatException("object $index: bad mesh triangle count")
+        val verts = FloatArray(v.size) {
+            val d = v[it] as? Double ?: throw ProjectFormatException("object $index: mesh vertices must be numbers")
+            if (!d.isFinite() || kotlin.math.abs(d) > 2.0) throw ProjectFormatException("object $index: mesh vertex out of range")
+            d.toFloat()
+        }
+        val vertexCount = v.size / 3
+        val tris = IntArray(t.size) {
+            val d = t[it] as? Double ?: throw ProjectFormatException("object $index: mesh triangles must be numbers")
+            if (d != Math.floor(d) || d < 0 || d >= vertexCount) throw ProjectFormatException("object $index: mesh triangle index out of range")
+            d.toInt()
+        }
+        return CustomMesh(verts, tris, m["smooth"] as? Boolean ?: false, m["double"] as? Boolean ?: false)
     }
 
     fun decode(text: String): List<ObjectSpec> {
@@ -72,7 +102,9 @@ object ProjectFile {
             val scale = vec(o["scale"], "scale", i)
             if (scale.x <= 0f || scale.y <= 0f || scale.z <= 0f) throw ProjectFormatException("object $i has a non-positive scale")
             val visible = o["visible"] as? Boolean ?: true
-            ObjectSpec(id, name, kind, Transform(vec(o["position"], "position", i), vec(o["rotation"], "rotation", i), scale), visible, material(o["material"], i))
+            val mesh = if (kind == ObjectKind.MESH) decodeMesh(o["mesh"], i)
+            else if (o["mesh"] != null) throw ProjectFormatException("object $i: only mesh objects carry mesh data") else null
+            ObjectSpec(id, name, kind, Transform(vec(o["position"], "position", i), vec(o["rotation"], "rotation", i), scale), visible, material(o["material"], i), mesh)
         }
     }
 

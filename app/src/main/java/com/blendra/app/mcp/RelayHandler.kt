@@ -56,7 +56,7 @@ class RelayHandler(
         "{\"type\":\"result\",\"id\":${Json.quote(id)},\"ok\":false,\"error\":${Json.quote(message)}}"
 
     private companion object {
-        const val MAX_FRAME_CHARS = 20_000
+        const val MAX_FRAME_CHARS = 270_000
         const val MAX_ID_CHARS = 64
     }
 }

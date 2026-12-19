@@ -13,6 +13,7 @@ object Primitives {
         ObjectKind.PLANE -> PlaneGeometry.mesh()
         ObjectKind.CAPSULE -> CapsuleGeometry.mesh()
         ObjectKind.WEDGE -> WedgeGeometry.mesh()
+        ObjectKind.MESH -> error("custom meshes carry their own geometry")
     }
 
     fun baseName(kind: ObjectKind): String = when (kind) {
@@ -24,5 +25,6 @@ object Primitives {
         ObjectKind.PLANE -> "Plane"
         ObjectKind.CAPSULE -> "Capsule"
         ObjectKind.WEDGE -> "Wedge"
+        ObjectKind.MESH -> "Mesh"
     }
 }
