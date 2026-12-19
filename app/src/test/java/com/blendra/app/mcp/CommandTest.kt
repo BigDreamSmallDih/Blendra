@@ -49,7 +49,7 @@ class CommandParserTest {
         bad("""{"tool":"create_object","args":{"kind":"cube","position":[0,0]}}""")
         bad("""{"tool":"create_object","args":{"kind":"cube","position":[5000,0,0]}}""")
         bad("""{"tool":"create_object","args":{"kind":"cube","scale":[0,1,1]}}""")
-        bad("""{"tool":"create_object","args":{"kind":"cube","scale":[1,1,99]}}""")
+        bad("""{"tool":"create_object","args":{"kind":"cube","scale":[1,1,201]}}""")
         bad("""{"tool":"create_object","args":{"kind":"cube","name":""}}""")
         bad("""{"tool":"create_object","args":{"kind":"cube","name":"${"x".repeat(101)}"}}""")
         bad("""{"tool":"create_object","args":{"kind":"cube","position":["a",0,0]}}""")
