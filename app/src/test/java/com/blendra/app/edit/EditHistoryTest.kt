@@ -22,6 +22,7 @@ private class SceneOps(val scene: SceneManager) : EditOps {
     override fun rename(id: Int, name: String) { scene.rename(id, name) }
     override fun setVisible(id: Int, visible: Boolean) { scene.setVisible(id, visible) }
     override fun setMaterial(id: Int, material: ObjectMaterial) { scene.setMaterial(id, material) }
+    override fun replaceMesh(id: Int, mesh: com.blendra.app.scene.CustomMesh, transform: Transform) { scene.replaceMesh(id, mesh, transform) }
     override fun select(id: Int?) = scene.select(id)
 }
 

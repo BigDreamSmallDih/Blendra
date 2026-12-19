@@ -85,6 +85,7 @@ class ObjectMaterialTest {
             override fun rename(id: Int, name: String) {}
             override fun setVisible(id: Int, visible: Boolean) {}
             override fun setMaterial(id: Int, material: ObjectMaterial) { sm.setMaterial(id, material) }
+            override fun replaceMesh(id: Int, mesh: com.blendra.app.scene.CustomMesh, transform: com.blendra.app.transform.Transform) { sm.replaceMesh(id, mesh, transform) }
             override fun select(id: Int?) = sm.select(id)
         }
         var now = 0L
