@@ -2,7 +2,7 @@
   "name": "blendra-mcp-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Blendra MCP server: Streamable HTTP for Claude, WebSocket link to the Android app (Node or Cloudflare Workers)",
+  "description": "Blendra MCP server: Streamable HTTP for any ai, WebSocket link to the Android app (Node or Cloudflare Workers)",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -26,6 +26,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "ws": "^8.23.3",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "@cloudflare/workers-oauth-provider": "^1.2.4"
   }
 }
