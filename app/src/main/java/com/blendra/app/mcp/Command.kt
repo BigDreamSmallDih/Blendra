@@ -76,6 +76,20 @@ sealed interface Command {
     /** Reads a mesh object's geometry back (world coordinates). */
     data class GetMesh(val id: Int) : Command
 
+    // ---- Mesh Engine 1.1 -------------------------------------------------------------------------------
+    /** Merges objects into one new mesh (the first object's material); the sources are hidden, not deleted. */
+    data class JoinObjects(val ids: List<Int>, val name: String?, val hideSources: Boolean) : Command
+
+    /** Mirrors an object across the plane axis = about (axis 0, 1, 2 = x, y, z) into a new mesh, optionally joined with the original. */
+    data class MirrorObject(val id: Int, val axis: Int, val about: Float, val join: Boolean, val name: String?) : Command
+
+    /** Bakes a primitive into an editable mesh object. */
+    data class ConvertToMesh(val id: Int, val hideSource: Boolean) : Command
+
+    data class SubdivideMesh(val id: Int, val levels: Int) : Command
+    data class SmoothMesh(val id: Int, val iterations: Int, val strength: Float, val shading: Boolean) : Command
+    data class BevelMesh(val id: Int, val amount: Float, val angle: Float) : Command
+
     /** A picture of the 3D viewport, as the user sees it. */
     data class Screenshot(val hideGrid: Boolean = false, val hideSelection: Boolean = true) : Command
 }

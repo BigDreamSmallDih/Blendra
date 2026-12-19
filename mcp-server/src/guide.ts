@@ -44,6 +44,11 @@ user watches it change on their screen, and Modo (a small white blob) walks to w
   edges. Flat sheets (leaves, flags) need double_sided true.
 - get_mesh returns the vertices in world space, update_mesh replaces them: read, change, write back. Limits: 4000
   vertices, 8000 triangles, coordinates within +-100.
+- Mesh Engine 1.1: join_objects merges parts into one mesh (it keeps the FIRST part's material, so join same-colour parts);
+  mirror_object builds the other half of a symmetric model; convert_to_mesh turns a primitive into an editable mesh;
+  subdivide_mesh rounds a mesh (1 to 3 levels); smooth_mesh relaxes bumps; bevel_mesh chamfers the sharp edges of a
+  closed solid (keep amount small, for example 0.02 to 0.1 on parts about 1 unit big). Bevel, subdivide and smooth need a mesh object,
+  so call convert_to_mesh on primitives first. A source that was joined is hidden, not deleted.
 - Combine meshes and primitives: a car body from create_extrude, wheels from create_lathe, lights from spheres.
 
 ## Style tips that make models look good

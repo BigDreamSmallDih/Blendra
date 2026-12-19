@@ -230,6 +230,69 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
     (args) => run(hub, "get_mesh", args, READ_TIMEOUT_MS),
   );
 
+  // ---- Mesh Engine 1.1 -------------------------------------------------------------------------------
+  const meshId = id;
+  server.tool(
+    "join_objects",
+    "Merge several objects (primitives or meshes) into ONE new mesh object (Mesh Engine 1.1). Lowers the object count and makes a model easy to move as a whole. " +
+      "The new mesh uses the FIRST object's material, so join parts of the same colour together. The sources are hidden, not deleted (set hide_sources false to keep them visible).",
+    {
+      ids: z.array(z.number().int().min(1)).min(2).max(50),
+      name: z.string().min(1).max(100).optional(),
+      hide_sources: z.boolean().optional(),
+    },
+    (args) => run(hub, "join_objects", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "mirror_object",
+    "Mirror an object across a plane into a NEW mesh (Mesh Engine 1.1): build one side of a car, tank or character, then mirror it. " +
+      "axis x|y|z is the axis to flip, about is where the mirror plane sits on that axis (default 0). join true merges the original and the mirror into one symmetric mesh.",
+    {
+      id: meshId,
+      axis: z.enum(["x", "y", "z"]),
+      about: z.number().min(-1000).max(1000).optional(),
+      join: z.boolean().optional(),
+      name: z.string().min(1).max(100).optional(),
+    },
+    (args) => run(hub, "mirror_object", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "convert_to_mesh",
+    "Turn a primitive (cube, sphere, ...) into an editable mesh object so it can be subdivided, smoothed or bevelled. The original is hidden unless hide_source is false.",
+    { id: meshId, hide_source: z.boolean().optional() },
+    (args) => run(hub, "convert_to_mesh", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "subdivide_mesh",
+    "Loop-subdivide a mesh object 1 to 3 times: every triangle becomes 4 and the surface gets rounder and smoother. Needs a mesh object (use convert_to_mesh first for primitives). Stays within 8000 triangles.",
+    { id: meshId, levels: z.number().int().min(1).max(3).optional() },
+    (args) => run(hub, "subdivide_mesh", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "smooth_mesh",
+    "Relax a mesh object's surface (Laplacian smoothing): bumps and noise soften, the shape shrinks slightly. shading true also turns on smooth shading.",
+    {
+      id: meshId,
+      iterations: z.number().int().min(1).max(20).optional(),
+      strength: z.number().min(0.05).max(1).optional(),
+      shading: z.boolean().optional(),
+    },
+    (args) => run(hub, "smooth_mesh", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "bevel_mesh",
+    "Chamfer the sharp edges of a closed mesh object so hard corners catch light like real objects. amount is the chamfer width in units " +
+      "(must be small compared with the shortest sharp edge). angle (default 30) is the smallest corner angle in degrees that counts as sharp. " +
+      "Works on closed solids (convert_to_mesh, create_extrude, create_lathe results); open sheets are refused.",
+    { id: meshId, amount: z.number().min(0.001).max(50), angle: z.number().min(5).max(120).optional() },
+    (args) => run(hub, "bevel_mesh", args, READ_TIMEOUT_MS),
+  );
+
   server.tool(
     "create_lathe",
     "Make a round object by spinning a profile around the vertical (Y) axis: vases, bottles, wheels, columns, cups, bowls, lamps. " +

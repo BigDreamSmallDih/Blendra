@@ -72,6 +72,12 @@ class CommandRunner(private val scene: SceneControl) {
         is Command.CreateMesh -> createMesh(command)
         is Command.UpdateMesh -> updateMesh(command)
         is Command.GetMesh -> getMesh(command)
+        is Command.JoinObjects -> joinObjects(command)
+        is Command.MirrorObject -> mirrorObject(command)
+        is Command.ConvertToMesh -> convertToMesh(command)
+        is Command.SubdivideMesh -> subdivideMesh(command)
+        is Command.SmoothMesh -> smoothMesh(command)
+        is Command.BevelMesh -> bevelMesh(command)
     }
 
     private fun createMany(c: Command.CreateObjects): Outcome {
@@ -111,6 +117,82 @@ class CommandRunner(private val scene: SceneControl) {
         if (obj.mesh == null) return Outcome.Failure("object ${c.id} is not a custom mesh")
         val placed = CustomMesh.place(c.mesh.positions, c.mesh.triangles, c.mesh.smooth, c.mesh.doubleSided)
         if (!scene.replaceMesh(c.id, placed.mesh, placed.transform)) Outcome.Failure("could not update mesh ${c.id}") else updated(c.id)
+    }
+
+    /** Runs a mesh operation, turning its failure into an error message for the client. */
+    private inline fun meshOp(block: () -> Outcome): Outcome = try {
+        block()
+    } catch (e: MeshOpException) {
+        Outcome.Failure(e.message ?: "mesh operation failed")
+    }
+
+    /** Checks a result against the mesh limits. Returns an error message, or null when it is fine. */
+    private fun tooBig(spec: MeshSpec): String? = when {
+        spec.triangleCount == 0 -> "the result has no faces"
+        spec.vertexCount > CustomMesh.MAX_VERTICES || spec.triangleCount > CustomMesh.MAX_TRIANGLES ->
+            "the result is too big (${spec.vertexCount} vertices, ${spec.triangleCount} triangles; max ${CustomMesh.MAX_VERTICES} and ${CustomMesh.MAX_TRIANGLES})"
+        spec.positions.any { !it.isFinite() || kotlin.math.abs(it) > CustomMesh.MAX_COORD } -> "the result reaches outside the +-${CustomMesh.MAX_COORD.toInt()} unit work area"
+        else -> null
+    }
+
+    private fun emit(spec: MeshSpec, name: String?, material: ObjectMaterial, extra: String = ""): Outcome {
+        tooBig(spec)?.let { return Outcome.Failure(it) }
+        if (scene.objects.size >= CommandLimits.MAX_OBJECTS) return Outcome.Failure("the scene is full (${CommandLimits.MAX_OBJECTS} objects)")
+        val placed = CustomMesh.place(spec.positions, spec.triangles, spec.smooth, spec.doubleSided)
+        return Outcome.Success("{\"created\":${describe(scene.createMesh(name, placed.mesh, placed.transform, material))}$extra}")
+    }
+
+    private fun rewrite(id: Int, spec: MeshSpec): Outcome {
+        tooBig(spec)?.let { return Outcome.Failure(it) }
+        val placed = CustomMesh.place(spec.positions, spec.triangles, spec.smooth, spec.doubleSided)
+        return if (scene.replaceMesh(id, placed.mesh, placed.transform)) updated(id) else Outcome.Failure("could not update mesh $id")
+    }
+
+    private fun joinObjects(c: Command.JoinObjects): Outcome = meshOp {
+        val objs = c.ids.map { find(it) ?: return noObject(it) }
+        val spec = MeshOps.join(objs.map { MeshOps.worldMesh(it) })
+        val out = emit(spec, c.name, objs.first().material, ",\"joined\":${c.ids}")
+        if (out is Outcome.Success && c.hideSources) c.ids.forEach { scene.setVisible(it, false) }
+        out
+    }
+
+    private fun mirrorObject(c: Command.MirrorObject): Outcome = meshOp {
+        val obj = find(c.id) ?: return noObject(c.id)
+        val src = MeshOps.worldMesh(obj)
+        val mirrored = MeshOps.mirror(src, c.axis, c.about)
+        val spec = if (c.join) MeshOps.weld(MeshOps.join(listOf(src, mirrored))) else mirrored
+        emit(spec, c.name, obj.material)
+    }
+
+    private fun convertToMesh(c: Command.ConvertToMesh): Outcome = meshOp {
+        val obj = find(c.id) ?: return noObject(c.id)
+        if (obj.mesh != null) return Outcome.Failure("object ${c.id} is already a mesh")
+        val out = emit(MeshOps.worldMesh(obj), null, obj.material)
+        if (out is Outcome.Success && c.hideSource) scene.setVisible(c.id, false)
+        out
+    }
+
+    private fun subdivideMesh(c: Command.SubdivideMesh): Outcome = meshOp {
+        val obj = find(c.id) ?: return noObject(c.id)
+        if (obj.mesh == null) return Outcome.Failure("object ${c.id} is not a custom mesh; use convert_to_mesh first")
+        val src = MeshOps.weld(MeshOps.worldMesh(obj))
+        val grown = src.triangleCount.toLong() shl (2 * c.levels)
+        if (grown > CustomMesh.MAX_TRIANGLES) return Outcome.Failure("subdividing ${c.levels} time(s) would make $grown triangles (max ${CustomMesh.MAX_TRIANGLES}); use fewer levels")
+        val result = MeshOps.subdivide(src, c.levels)
+        rewrite(c.id, MeshSpec(result.positions, result.triangles, true, result.doubleSided))
+    }
+
+    private fun smoothMesh(c: Command.SmoothMesh): Outcome = meshOp {
+        val obj = find(c.id) ?: return noObject(c.id)
+        if (obj.mesh == null) return Outcome.Failure("object ${c.id} is not a custom mesh; use convert_to_mesh first")
+        val smoothed = MeshOps.smooth(MeshOps.worldMesh(obj), c.iterations, c.strength)
+        rewrite(c.id, MeshSpec(smoothed.positions, smoothed.triangles, c.shading || smoothed.smooth, smoothed.doubleSided))
+    }
+
+    private fun bevelMesh(c: Command.BevelMesh): Outcome = meshOp {
+        val obj = find(c.id) ?: return noObject(c.id)
+        if (obj.mesh == null) return Outcome.Failure("object ${c.id} is not a custom mesh; use convert_to_mesh first")
+        rewrite(c.id, MeshOps.bevel(MeshOps.worldMesh(obj), c.amount, c.angle))
     }
 
     private fun getMesh(c: Command.GetMesh): Outcome = withObject(c.id) { obj ->

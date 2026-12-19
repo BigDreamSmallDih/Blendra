@@ -69,9 +69,9 @@ test("lists exactly the allow-listed tools", async () => {
   const c = await client();
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
-    "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "delete_object", "duplicate_object", "export_scene",
-    "frame_all", "get_guide", "get_mesh", "inspect_scene", "redo", "rename_object",
-    "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "transform_object", "undo", "update_mesh",
+    "bevel_mesh", "convert_to_mesh", "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "delete_object", "duplicate_object", "export_scene",
+    "frame_all", "get_guide", "get_mesh", "inspect_scene", "join_objects", "mirror_object", "redo", "rename_object",
+    "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "smooth_mesh", "subdivide_mesh", "transform_object", "undo", "update_mesh",
   ]);
   await c.close();
 });
@@ -211,4 +211,31 @@ test("the guide is served as a tool, a prompt and server instructions", async ()
   const prompts = (await c.listPrompts()).prompts.map((p) => p.name);
   assert.deepEqual(prompts, ["blendra_guide"]);
   await c.close();
+});
+
+test("mesh engine 1.1 tools forward valid input and reject invalid input", async () => {
+  const seen: any[] = [];
+  const ws = await fakeDevice((tool, args) => { seen.push({ tool, args }); return { ok: true, result: { created: { id: 9 } } }; });
+  const c = await client();
+  await c.callTool({ name: "join_objects", arguments: { ids: [1, 2, 3], name: "Hull" } });
+  await c.callTool({ name: "mirror_object", arguments: { id: 1, axis: "x", join: true } });
+  await c.callTool({ name: "convert_to_mesh", arguments: { id: 1 } });
+  await c.callTool({ name: "subdivide_mesh", arguments: { id: 1, levels: 2 } });
+  await c.callTool({ name: "smooth_mesh", arguments: { id: 1, iterations: 4 } });
+  await c.callTool({ name: "bevel_mesh", arguments: { id: 1, amount: 0.05 } });
+  assert.deepEqual(seen.map((x) => x.tool), ["join_objects", "mirror_object", "convert_to_mesh", "subdivide_mesh", "smooth_mesh", "bevel_mesh"]);
+  const rejected = [
+    ["join_objects", { ids: [1] }],
+    ["mirror_object", { id: 1, axis: "w" }],
+    ["subdivide_mesh", { id: 1, levels: 5 }],
+    ["bevel_mesh", { id: 1 }],
+    ["smooth_mesh", { id: 1, strength: 3 }],
+  ] as const;
+  for (const [name, args] of rejected) {
+    let failed = false;
+    try { const r: any = await c.callTool({ name, arguments: args as any }); failed = r.isError === true; } catch { failed = true; }
+    assert.ok(failed, name + JSON.stringify(args));
+  }
+  assert.equal(seen.length, 6);
+  await c.close(); ws.close();
 });

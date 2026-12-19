@@ -126,6 +126,36 @@ object CommandParser {
                 only(args, "id", "vertices", "faces", "smooth", "double_sided")
                 Command.UpdateMesh(id(args), meshSpec(args))
             }
+            "join_objects" -> {
+                only(args, "ids", "name", "hide_sources")
+                val raw = args["ids"] as? List<*> ?: throw Bad("ids must be a list of object ids")
+                if (raw.size < 2 || raw.size > CommandLimits.MAX_BATCH) throw Bad("ids needs 2 to ${CommandLimits.MAX_BATCH} objects")
+                val ids = raw.map { id(mapOf("id" to it)) }
+                if (ids.toSet().size != ids.size) throw Bad("ids must not repeat")
+                Command.JoinObjects(ids, name(args["name"]), flag(args, "hide_sources", true))
+            }
+            "mirror_object" -> {
+                only(args, "id", "axis", "about", "join", "name")
+                val axis = when (args["axis"]) { "x" -> 0; "y" -> 1; "z" -> 2; else -> throw Bad("axis must be x, y or z") }
+                Command.MirrorObject(id(args), axis, number(args, "about", -1000f, 1000f) ?: 0f, flag(args, "join", false), name(args["name"]))
+            }
+            "convert_to_mesh" -> { only(args, "id", "hide_source"); Command.ConvertToMesh(id(args), flag(args, "hide_source", true)) }
+            "subdivide_mesh" -> {
+                only(args, "id", "levels")
+                val levels = number(args, "levels", 1f, 3f) ?: 1f
+                if (levels != Math.floor(levels.toDouble()).toFloat()) throw Bad("levels must be a whole number")
+                Command.SubdivideMesh(id(args), levels.toInt())
+            }
+            "smooth_mesh" -> {
+                only(args, "id", "iterations", "strength", "shading")
+                val it = number(args, "iterations", 1f, 20f) ?: 3f
+                if (it != Math.floor(it.toDouble()).toFloat()) throw Bad("iterations must be a whole number")
+                Command.SmoothMesh(id(args), it.toInt(), number(args, "strength", 0.05f, 1f) ?: 0.5f, flag(args, "shading", true))
+            }
+            "bevel_mesh" -> {
+                only(args, "id", "amount", "angle")
+                Command.BevelMesh(id(args), number(args, "amount", 0.001f, 50f, required = true)!!, number(args, "angle", 5f, 120f) ?: 30f)
+            }
             "get_mesh" -> { only(args, "id"); Command.GetMesh(id(args)) }
             "create_lathe" -> {
                 only(args, "name", "profile", "segments", "smooth", "color", "roughness", "metallic")
