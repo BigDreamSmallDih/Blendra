@@ -69,7 +69,7 @@ test("lists exactly the allow-listed tools", async () => {
   const c = await client();
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
-    "bevel_mesh", "convert_to_mesh", "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "delete_object", "duplicate_object", "export_scene",
+    "array_object", "bevel_mesh", "convert_to_mesh", "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "deform_mesh", "delete_object", "duplicate_object", "export_scene",
     "frame_all", "get_guide", "get_mesh", "inspect_scene", "join_objects", "mirror_object", "redo", "rename_object",
     "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "smooth_mesh", "subdivide_mesh", "transform_object", "undo", "update_mesh",
   ]);
@@ -237,5 +237,21 @@ test("mesh engine 1.1 tools forward valid input and reject invalid input", async
     assert.ok(failed, name + JSON.stringify(args));
   }
   assert.equal(seen.length, 6);
+  await c.close(); ws.close();
+});
+
+test("array and deform tools forward valid input and reject invalid input", async () => {
+  const seen: string[] = [];
+  const ws = await fakeDevice((tool) => { seen.push(tool); return { ok: true, result: { created: { id: 9 } } }; });
+  const c = await client();
+  await c.callTool({ name: "array_object", arguments: { id: 1, count: 4, mode: "radial", axis: "y", center: [0, 0, 2] } });
+  await c.callTool({ name: "deform_mesh", arguments: { id: 1, mode: "twist", amount: 90 } });
+  assert.deepEqual(seen, ["array_object", "deform_mesh"]);
+  for (const [name, args] of [["array_object", { id: 1, count: 1 }], ["array_object", { id: 1, count: 3, offset: [1, 2] }], ["deform_mesh", { id: 1, mode: "bend", amount: 1 }]] as const) {
+    let failed = false;
+    try { const r: any = await c.callTool({ name, arguments: args as any }); failed = r.isError === true; } catch { failed = true; }
+    assert.ok(failed, name + JSON.stringify(args));
+  }
+  assert.equal(seen.length, 2);
   await c.close(); ws.close();
 });

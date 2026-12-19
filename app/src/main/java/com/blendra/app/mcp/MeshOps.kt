@@ -5,6 +5,7 @@ import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.SceneObject
 import kotlin.math.cos
 import kotlin.math.roundToLong
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Thrown when a mesh operation cannot be applied; the message goes back to the client. */
@@ -71,6 +72,66 @@ object MeshOps {
             tris[t * 3] = m.triangles[t * 3]; tris[t * 3 + 1] = m.triangles[t * 3 + 2]; tris[t * 3 + 2] = m.triangles[t * 3 + 1]
         }
         return MeshSpec(pos, tris, m.smooth, m.doubleSided)
+    }
+
+    // ---- Mesh Engine 1.2: array and deform --------------------------------------------------------------------
+
+    /** `count` copies, each shifted by (dx, dy, dz) more than the one before (the first copy stays in place). */
+    fun arrayLinear(m: MeshSpec, count: Int, dx: Float, dy: Float, dz: Float): MeshSpec = join(
+        (0 until count).map { k ->
+            val p = m.positions.copyOf()
+            for (i in 0 until m.vertexCount) { p[i * 3] += dx * k; p[i * 3 + 1] += dy * k; p[i * 3 + 2] += dz * k }
+            MeshSpec(p, m.triangles, m.smooth, m.doubleSided)
+        },
+    )
+
+    /** `count` copies spread evenly around the axis (0 = x, 1 = y, 2 = z) that passes through (cx, cy, cz). */
+    fun arrayRadial(m: MeshSpec, count: Int, axis: Int, cx: Float, cy: Float, cz: Float): MeshSpec = join(
+        (0 until count).map { k ->
+            val a = 2.0 * Math.PI * k / count
+            val c = cos(a).toFloat(); val s = sin(a).toFloat()
+            val p = m.positions.copyOf()
+            val o = floatArrayOf(cx, cy, cz)
+            val u = (axis + 1) % 3; val v = (axis + 2) % 3
+            for (i in 0 until m.vertexCount) {
+                val x = p[i * 3 + u] - o[u]; val y = p[i * 3 + v] - o[v]
+                p[i * 3 + u] = o[u] + x * c - y * s
+                p[i * 3 + v] = o[v] + x * s + y * c
+            }
+            MeshSpec(p, m.triangles, m.smooth, m.doubleSided)
+        },
+    )
+
+    /**
+     * Taper along `axis`: the cross-section shrinks (or grows, for a negative amount) linearly from the low end
+     * (factor 1) to the high end (factor 1 - amount), around the bounding-box centre line.
+     */
+    fun taper(m: MeshSpec, axis: Int, amount: Float): MeshSpec = deform(m, axis) { t, u, v -> floatArrayOf(u * (1f - amount * t), v * (1f - amount * t)) }
+
+    /** Twist around `axis`: the cross-section turns by 0 degrees at the low end up to `degrees` at the high end. */
+    fun twist(m: MeshSpec, axis: Int, degrees: Float): MeshSpec = deform(m, axis) { t, u, v ->
+        val a = Math.toRadians((degrees * t).toDouble()); val c = cos(a).toFloat(); val s = sin(a).toFloat()
+        floatArrayOf(u * c - v * s, u * s + v * c)
+    }
+
+    private inline fun deform(m: MeshSpec, axis: Int, f: (Float, Float, Float) -> FloatArray): MeshSpec {
+        val u = (axis + 1) % 3; val v = (axis + 2) % 3
+        var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE; var cu = 0f; var cv = 0f
+        var loU = Float.MAX_VALUE; var hiU = -Float.MAX_VALUE; var loV = Float.MAX_VALUE; var hiV = -Float.MAX_VALUE
+        for (i in 0 until m.vertexCount) {
+            lo = minOf(lo, m.positions[i * 3 + axis]); hi = maxOf(hi, m.positions[i * 3 + axis])
+            loU = minOf(loU, m.positions[i * 3 + u]); hiU = maxOf(hiU, m.positions[i * 3 + u])
+            loV = minOf(loV, m.positions[i * 3 + v]); hiV = maxOf(hiV, m.positions[i * 3 + v])
+        }
+        if (hi - lo < 1e-6f) throw MeshOpException("the mesh has no length along that axis")
+        cu = (loU + hiU) / 2f; cv = (loV + hiV) / 2f
+        val p = m.positions.copyOf()
+        for (i in 0 until m.vertexCount) {
+            val t = (p[i * 3 + axis] - lo) / (hi - lo)
+            val r = f(t, p[i * 3 + u] - cu, p[i * 3 + v] - cv)
+            p[i * 3 + u] = cu + r[0]; p[i * 3 + v] = cv + r[1]
+        }
+        return MeshSpec(p, m.triangles, m.smooth, m.doubleSided)
     }
 
     // ---- adjacency helpers -----------------------------------------------------------------------------------

@@ -88,6 +88,10 @@ sealed interface Command {
 
     data class SubdivideMesh(val id: Int, val levels: Int) : Command
     data class SmoothMesh(val id: Int, val iterations: Int, val strength: Float, val shading: Boolean) : Command
+    data class ArrayObject(
+        val id: Int, val mode: String, val count: Int, val offset: FloatArray, val axis: Int, val center: FloatArray, val name: String?,
+    ) : Command
+    data class DeformMesh(val id: Int, val mode: String, val axis: Int, val amount: Float) : Command
     data class BevelMesh(val id: Int, val amount: Float, val angle: Float) : Command
 
     /** A picture of the 3D viewport, as the user sees it. */

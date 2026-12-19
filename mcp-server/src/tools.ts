@@ -285,6 +285,32 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
   );
 
   server.tool(
+    "array_object",
+    "Repeat an object into ONE new mesh of count copies (Mesh Engine 1.2): fence posts, stairs, wheels, bolts, columns. " +
+      "mode linear shifts each copy by offset [x,y,z] (default [2,0,0]); mode radial spreads the copies around the axis x|y|z (default y) through center [x,y,z]. " +
+      "The copies share the source's material. The source stays untouched. Stays within 8000 triangles in total.",
+    {
+      id: meshId,
+      mode: z.enum(["linear", "radial"]).optional(),
+      count: z.number().int().min(2).max(50),
+      offset: z.tuple([z.number().min(-1000).max(1000), z.number().min(-1000).max(1000), z.number().min(-1000).max(1000)]).optional(),
+      axis: z.enum(["x", "y", "z"]).optional(),
+      center: z.tuple([z.number().min(-1000).max(1000), z.number().min(-1000).max(1000), z.number().min(-1000).max(1000)]).optional(),
+      name: z.string().min(1).max(100).optional(),
+    },
+    (args) => run(hub, "array_object", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "deform_mesh",
+    "Bend the shape of a mesh object along an axis (Mesh Engine 1.2). mode taper makes one end narrower (amount -0.95 to 0.95; 0.5 halves the far end, negative flares it); " +
+      "mode twist turns the far end by amount degrees (-360 to 360), like a screw or a spiral tower. axis x|y|z is the direction of the length (default y). " +
+      "Works best after subdivide_mesh, because only existing vertices move. Needs a mesh object.",
+    { id: meshId, mode: z.enum(["taper", "twist"]), axis: z.enum(["x", "y", "z"]).optional(), amount: z.number().min(-360).max(360) },
+    (args) => run(hub, "deform_mesh", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
     "bevel_mesh",
     "Chamfer the sharp edges of a closed mesh object so hard corners catch light like real objects. amount is the chamfer width in units " +
       "(must be small compared with the shortest sharp edge). angle (default 30) is the smallest corner angle in degrees that counts as sharp. " +

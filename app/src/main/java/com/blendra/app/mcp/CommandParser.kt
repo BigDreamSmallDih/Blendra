@@ -156,6 +156,32 @@ object CommandParser {
                 only(args, "id", "amount", "angle")
                 Command.BevelMesh(id(args), number(args, "amount", 0.001f, 50f, required = true)!!, number(args, "angle", 5f, 120f) ?: 30f)
             }
+            "array_object" -> {
+                only(args, "id", "mode", "count", "offset", "axis", "center", "name")
+                val mode = args["mode"] as? String ?: "linear"
+                if (mode != "linear" && mode != "radial") throw Bad("mode must be linear or radial")
+                val count = number(args, "count", 2f, 50f, required = true)!!
+                if (count != Math.floor(count.toDouble()).toFloat()) throw Bad("count must be a whole number")
+                fun vec(key: String, def: FloatArray): FloatArray {
+                    val raw = args[key] ?: return def
+                    val l = raw as? List<*> ?: throw Bad("$key must be [x, y, z]")
+                    if (l.size != 3) throw Bad("$key must be [x, y, z]")
+                    return FloatArray(3) { pair(l[it], "$key[$it]", -1000f, 1000f) }
+                }
+                val axisName = args["axis"] as? String ?: "y"
+                val axis = "xyz".indexOf(axisName).takeIf { axisName.length == 1 && it >= 0 } ?: throw Bad("axis must be x, y or z")
+                val name = (args["name"] as? String)?.also { if (it.isBlank() || it.length > 100) throw Bad("name must be 1 to 100 characters") }
+                Command.ArrayObject(id(args), mode, count.toInt(), vec("offset", floatArrayOf(2f, 0f, 0f)), axis, vec("center", floatArrayOf(0f, 0f, 0f)), name)
+            }
+            "deform_mesh" -> {
+                only(args, "id", "mode", "axis", "amount")
+                val mode = args["mode"] as? String ?: throw Bad("mode must be taper or twist")
+                if (mode != "taper" && mode != "twist") throw Bad("mode must be taper or twist")
+                val axisName = args["axis"] as? String ?: "y"
+                val axis = "xyz".indexOf(axisName).takeIf { axisName.length == 1 && it >= 0 } ?: throw Bad("axis must be x, y or z")
+                val limit = if (mode == "taper") 0.95f else 360f
+                Command.DeformMesh(id(args), mode, axis, number(args, "amount", -limit, limit, required = true)!!)
+            }
             "get_mesh" -> { only(args, "id"); Command.GetMesh(id(args)) }
             "create_lathe" -> {
                 only(args, "name", "profile", "segments", "smooth", "color", "roughness", "metallic")

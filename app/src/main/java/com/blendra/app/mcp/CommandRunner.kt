@@ -78,6 +78,8 @@ class CommandRunner(private val scene: SceneControl) {
         is Command.SubdivideMesh -> subdivideMesh(command)
         is Command.SmoothMesh -> smoothMesh(command)
         is Command.BevelMesh -> bevelMesh(command)
+        is Command.ArrayObject -> arrayObject(command)
+        is Command.DeformMesh -> deformMesh(command)
     }
 
     private fun createMany(c: Command.CreateObjects): Outcome {
@@ -187,6 +189,24 @@ class CommandRunner(private val scene: SceneControl) {
         if (obj.mesh == null) return Outcome.Failure("object ${c.id} is not a custom mesh; use convert_to_mesh first")
         val smoothed = MeshOps.smooth(MeshOps.worldMesh(obj), c.iterations, c.strength)
         rewrite(c.id, MeshSpec(smoothed.positions, smoothed.triangles, c.shading || smoothed.smooth, smoothed.doubleSided))
+    }
+
+    private fun arrayObject(c: Command.ArrayObject): Outcome = meshOp {
+        val obj = find(c.id) ?: return noObject(c.id)
+        val src = MeshOps.worldMesh(obj)
+        if (src.vertexCount * c.count > CustomMesh.MAX_VERTICES || src.triangleCount * c.count > CustomMesh.MAX_TRIANGLES) {
+            return Outcome.Failure("${c.count} copies would be too big (${src.triangleCount} triangles each; max ${CustomMesh.MAX_TRIANGLES} in total)")
+        }
+        val spec = if (c.mode == "linear") MeshOps.arrayLinear(src, c.count, c.offset[0], c.offset[1], c.offset[2])
+        else MeshOps.arrayRadial(src, c.count, c.axis, c.center[0], c.center[1], c.center[2])
+        emit(spec, c.name, obj.material)
+    }
+
+    private fun deformMesh(c: Command.DeformMesh): Outcome = meshOp {
+        val obj = find(c.id) ?: return noObject(c.id)
+        if (obj.mesh == null) return Outcome.Failure("object ${c.id} is not a custom mesh; use convert_to_mesh first")
+        val src = MeshOps.worldMesh(obj)
+        rewrite(c.id, if (c.mode == "taper") MeshOps.taper(src, c.axis, c.amount) else MeshOps.twist(src, c.axis, c.amount))
     }
 
     private fun bevelMesh(c: Command.BevelMesh): Outcome = meshOp {

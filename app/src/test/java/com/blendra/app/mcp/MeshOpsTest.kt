@@ -143,6 +143,72 @@ class MeshOpsTest {
         fails({ MeshOps.bevel(open, 0.01f, 30f) }, "closed")
     }
 
+    @Test fun linearArrayMakesShiftedCopies() {
+        val a = MeshOps.arrayLinear(cube(), 3, 4f, 0f, 0f)
+        assertEquals(24, a.vertexCount); assertEquals(36, a.triangleCount)
+        assertEquals(24.0, volume(a), 1e-4)
+        val (lo, hi) = bounds(a, 0)
+        assertEquals(-1f, lo, 1e-5f); assertEquals(9f, hi, 1e-5f)
+    }
+
+    @Test fun radialArrayRingsTheAxis() {
+        val a = MeshOps.arrayRadial(cube(0.5f, ox = 4f), 4, axis = 1, cx = 0f, cy = 0f, cz = 0f)
+        assertEquals(32, a.vertexCount)
+        assertEquals(4.0, volume(a), 1e-4)
+        val (lo, hi) = bounds(a, 0)
+        assertEquals(-4.5f, lo, 1e-4f); assertEquals(4.5f, hi, 1e-4f)
+        val (ylo, yhi) = bounds(a, 1)
+        assertEquals(-0.5f, ylo, 1e-5f); assertEquals(0.5f, yhi, 1e-5f)
+    }
+
+    @Test fun taperShrinksTheTopAndKeepsTheSolidValid() {
+        val t = MeshOps.taper(cube(), axis = 1, amount = 0.5f)
+        assertClosed(t)
+        val (lo, hi) = bounds(t, 0)
+        assertEquals(-1f, lo, 1e-5f); assertEquals(1f, hi, 1e-5f)
+        val v = volume(t)
+        assertTrue("volume $v", v < 8.0 && v > 3.0)
+        var topMax = 0f
+        for (i in 0 until t.vertexCount) if (t.positions[i * 3 + 1] > 0.9f) topMax = maxOf(topMax, abs(t.positions[i * 3]))
+        assertEquals(0.5f, topMax, 1e-5f)
+    }
+
+    @Test fun twistKeepsLengthAndRotatesTheTop() {
+        val t = MeshOps.twist(cube(), axis = 1, degrees = 90f)
+        assertClosed(t)
+        val (ylo, yhi) = bounds(t, 1)
+        assertEquals(-1f, ylo, 1e-5f); assertEquals(1f, yhi, 1e-5f)
+        // a top corner (1, 1, 1) turned by 90 degrees about y lands on (1, 1, -1) (z' = x*sin + z*cos)
+        for (i in 0 until t.vertexCount) if (t.positions[i * 3 + 1] > 0.9f) assertEquals(1f, abs(t.positions[i * 3]), 1e-4f)
+        assertEquals(8.0, volume(t), 0.3)
+    }
+
+    @Test fun deformRejectsAMeshWithNoLength() {
+        val flat = MeshSpec(floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f), intArrayOf(0, 1, 2), false, false)
+        try { MeshOps.taper(flat, 1, 0.5f); fail("expected failure") } catch (e: MeshOpException) { assertTrue(e.message!!.contains("length")) }
+    }
+
+    @Test fun parserAndRunnerHandleArrayAndDeform() {
+        bad("""{"tool":"array_object","args":{"id":1,"count":1}}""")
+        bad("""{"tool":"array_object","args":{"id":1,"count":3,"mode":"spiral"}}""")
+        bad("""{"tool":"array_object","args":{"id":1,"count":3,"offset":[1,2]}}""")
+        bad("""{"tool":"deform_mesh","args":{"id":1,"mode":"bend","amount":1}}""")
+        bad("""{"tool":"deform_mesh","args":{"id":1,"mode":"taper","amount":1.5}}""")
+        val scene = TestScene()
+        val runner = CommandRunner(scene)
+        fun json(text: String) = Json.parse((runner.run(ok(text)) as CommandRunner.Outcome.Success).json) as Map<*, *>
+        val cube = (((json("""{"tool":"create_object","args":{"kind":"cube"}}""")["created"]) as Map<*, *>)["id"] as Double).toInt()
+        val arr = (json("""{"tool":"array_object","args":{"id":$cube,"count":4,"offset":[2,0,0]}}""")["created"]) as Map<*, *>
+        assertEquals("mesh", arr["kind"])
+        val ring = (json("""{"tool":"array_object","args":{"id":$cube,"mode":"radial","count":6,"axis":"y","center":[0,0,3]}}""")["created"]) as Map<*, *>
+        assertEquals("mesh", ring["kind"])
+        val meshId = (arr["id"] as Double).toInt()
+        assertTrue(runner.run(ok("""{"tool":"deform_mesh","args":{"id":$cube,"mode":"twist","amount":45}}""")) is CommandRunner.Outcome.Failure)
+        assertTrue(runner.run(ok("""{"tool":"deform_mesh","args":{"id":$meshId,"mode":"twist","axis":"x","amount":45}}""")) is CommandRunner.Outcome.Success)
+        // 48 triangles x 50 copies is over the 8000 triangle limit.
+        assertTrue(runner.run(ok("""{"tool":"array_object","args":{"id":$meshId,"count":50}}""")) is CommandRunner.Outcome.Failure)
+    }
+
     // ---- through the command layer ------------------------------------------------------------------------------
 
     private fun ok(text: String) = (CommandParser.parse(text) as? CommandParser.Result.Ok)?.command ?: error("rejected: $text")
