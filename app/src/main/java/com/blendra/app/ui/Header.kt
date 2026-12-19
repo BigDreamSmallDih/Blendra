@@ -51,6 +51,9 @@ fun Header(
     onToggleGrid: () -> Unit,
     onTogglePanel: () -> Unit,
     onSettings: () -> Unit,
+    onHome: () -> Unit,
+    onTutorial: () -> Unit,
+    onContributors: () -> Unit,
 ) {
     val s = LocalStrings.current
     Row(
@@ -65,6 +68,9 @@ fun Header(
             Item(s.saveProject) { onSaveProject(); close() }
             Item(s.exportGlb) { onExportGlb(); close() }
             Item(s.settings) { onSettings(); close() }
+            Item(homeTextFor(s).tutorial) { onTutorial(); close() }
+            Item(homeTextFor(s).contributors) { onContributors(); close() }
+            Item(homeTextFor(s).goHome) { onHome(); close() }
         }
         MenuButton(s.edit) { close ->
             Item(s.undo, enabled = canUndo) { onUndo(); close() }

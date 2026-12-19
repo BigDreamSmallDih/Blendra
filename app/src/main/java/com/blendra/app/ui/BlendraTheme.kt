@@ -1,40 +1,82 @@
 package com.blendra.app.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.blendra.app.R
 
-/** Neutral dark greys and a single blue accent, close to Blender's default theme. */
+/** The interface colours. Every value follows the active [ThemeState] palette. */
 object BlenderColors {
-    val Header = Color(0xFF303030)
-    val Panel = Color(0xFF282828)
-    val PanelAlt = Color(0xFF1D1D1D)
-    val Field = Color(0xFF545454)
-    val Border = Color(0xFF181818)
-    val Text = Color(0xFFE6E6E6)
-    val TextDim = Color(0xFF9D9D9D)
-    val Accent = Color(0xFF4772B3)
-    val Selected = Color(0xFF334D80)
-    val Orange = Color(0xFFF5A742)
+    private val p: Palette get() = ThemeState.palette
+    val Header: Color get() = p.header
+    val Panel: Color get() = p.panel
+    val PanelAlt: Color get() = p.panelAlt
+    val Field: Color get() = p.field
+    val Border: Color get() = p.border
+    val Text: Color get() = p.text
+    val TextDim: Color get() = p.textDim
+    val Accent: Color get() = p.accent
+    val Selected: Color get() = p.selected
+    val Orange: Color get() = p.orange
     val AxisX = Color(0xFFFF3352)
     val AxisY = Color(0xFF8BDC00)
     val AxisZ = Color(0xFF2890FF)
 }
 
-private val Scheme = darkColorScheme(
-    primary = BlenderColors.Accent,
-    onPrimary = Color.White,
-    background = BlenderColors.Panel,
-    onBackground = BlenderColors.Text,
-    surface = BlenderColors.Header,
-    onSurface = BlenderColors.Text,
-    surfaceVariant = BlenderColors.Field,
-    onSurfaceVariant = BlenderColors.Text,
-    error = Color(0xFFFF6B6B),
+/** Google Sans, four weights. */
+val GoogleSans = FontFamily(
+    Font(R.font.google_sans_regular, FontWeight.Normal),
+    Font(R.font.google_sans_medium, FontWeight.Medium),
+    Font(R.font.google_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.google_sans_bold, FontWeight.Bold),
 )
+
+private fun googleSansTypography(): Typography {
+    val t = Typography()
+    return Typography(
+        displayLarge = t.displayLarge.copy(fontFamily = GoogleSans),
+        displayMedium = t.displayMedium.copy(fontFamily = GoogleSans),
+        displaySmall = t.displaySmall.copy(fontFamily = GoogleSans),
+        headlineLarge = t.headlineLarge.copy(fontFamily = GoogleSans),
+        headlineMedium = t.headlineMedium.copy(fontFamily = GoogleSans),
+        headlineSmall = t.headlineSmall.copy(fontFamily = GoogleSans),
+        titleLarge = t.titleLarge.copy(fontFamily = GoogleSans),
+        titleMedium = t.titleMedium.copy(fontFamily = GoogleSans),
+        titleSmall = t.titleSmall.copy(fontFamily = GoogleSans),
+        bodyLarge = t.bodyLarge.copy(fontFamily = GoogleSans),
+        bodyMedium = t.bodyMedium.copy(fontFamily = GoogleSans),
+        bodySmall = t.bodySmall.copy(fontFamily = GoogleSans),
+        labelLarge = t.labelLarge.copy(fontFamily = GoogleSans),
+        labelMedium = t.labelMedium.copy(fontFamily = GoogleSans),
+        labelSmall = t.labelSmall.copy(fontFamily = GoogleSans),
+    )
+}
+
+private val Fonts = googleSansTypography()
 
 @Composable
 fun BlendraTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, content = content)
+    val p = ThemeState.palette
+    val onAccent = if (p.accent.luminance() > 0.45f) Color(0xFF101010) else Color.White
+    val scheme = if (p.dark) {
+        darkColorScheme(
+            primary = p.accent, onPrimary = onAccent, background = p.panel, onBackground = p.text,
+            surface = p.header, onSurface = p.text, surfaceVariant = p.field, onSurfaceVariant = p.text,
+            error = Color(0xFFFF6B6B),
+        )
+    } else {
+        lightColorScheme(
+            primary = p.accent, onPrimary = onAccent, background = p.panel, onBackground = p.text,
+            surface = p.header, onSurface = p.text, surfaceVariant = p.field, onSurfaceVariant = p.text,
+            error = Color(0xFFB3261E),
+        )
+    }
+    MaterialTheme(colorScheme = scheme, typography = Fonts, content = content)
 }

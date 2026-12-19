@@ -65,7 +65,16 @@ private data class EditTarget(val mode: TransformMode, val axis: Int)
  * outliner + properties panel on the right.
  */
 @Composable
-fun EditorScreen(binaries: MaterialBinaries, settings: AppSettings, language: Language, onLanguage: (Language) -> Unit) {
+fun EditorScreen(
+    binaries: MaterialBinaries,
+    settings: AppSettings,
+    language: Language,
+    onLanguage: (Language) -> Unit,
+    themeId: String,
+    onTheme: (String) -> Unit,
+    start: StartAction,
+    onHome: () -> Unit,
+) {
     val str = LocalStrings.current
     var session by remember { mutableStateOf<ViewportSession?>(null) }
     var scene by remember { mutableStateOf(SceneSnapshot(emptyList(), null)) }
@@ -81,6 +90,8 @@ fun EditorScreen(binaries: MaterialBinaries, settings: AppSettings, language: La
     var pendingOpen by remember { mutableStateOf<Uri?>(null) }
     var autosave by remember { mutableStateOf<Autosave?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var showTutorial by remember { mutableStateOf(false) }
+    var showContributors by remember { mutableStateOf(false) }
     var showModo by remember { mutableStateOf(settings.showModo) }
     val modoEvents = remember { kotlinx.coroutines.channels.Channel<com.blendra.app.viewport.RemoteActivity>(32, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -159,6 +170,12 @@ fun EditorScreen(binaries: MaterialBinaries, settings: AppSettings, language: La
         }
     }
 
+    LaunchedEffect(session) {
+        val st = start
+        if (session != null && st is StartAction.Open) openProject(st.uri)
+    }
+    androidx.activity.compose.BackHandler { autosave?.flush(); onHome() }
+
     LaunchedEffect(session, tool) { session?.tool = tool }
     LaunchedEffect(session, showGrid) { session?.setGridVisible(showGrid) }
 
@@ -181,6 +198,9 @@ fun EditorScreen(binaries: MaterialBinaries, settings: AppSettings, language: La
             claudeStatus = claudeStatus,
             onClaude = { showClaude = true },
             onSettings = { showSettings = true },
+            onHome = { autosave?.flush(); onHome() },
+            onTutorial = { showTutorial = true },
+            onContributors = { showContributors = true },
             onExportGlb = {
                 if (scene.objects.none { it.visible }) toast(context, str.nothingToExport)
                 else glbLauncher.launch("Untitled.glb")
@@ -208,8 +228,13 @@ fun EditorScreen(binaries: MaterialBinaries, settings: AppSettings, language: La
                             val saver = Autosave(java.io.File(context.filesDir, "autosave.blendra.json")) { s.projectJson() }
                             autosave = saver
                             // Bring back the last scene before listening, so the restore is not saved over itself.
-                            saver.read()?.let { text -> runCatching { s.loadProject(text) } }
+                            when (start) {
+                                StartAction.Continue -> saver.read()?.let { text -> runCatching { s.loadProject(text) } }
+                                is StartAction.FromTemplate -> runCatching { s.loadProject(Templates.json(start.template)) }
+                                else -> {}
+                            }
                             s.setOnSceneChanged { snap -> scene = snap; saver.schedule() }
+                            if (start != StartAction.Continue) saver.schedule()
                         } else {
                             autosave?.cancel()
                             autosave = null
@@ -261,11 +286,16 @@ fun EditorScreen(binaries: MaterialBinaries, settings: AppSettings, language: La
         SettingsDialog(
             language = language,
             showModo = showModo,
+            themeId = themeId,
             onLanguage = onLanguage,
             onShowModo = { showModo = it; settings.showModo = it },
+            onTheme = onTheme,
             onDismiss = { showSettings = false },
         )
     }
+
+    if (showTutorial) TutorialDialog { showTutorial = false }
+    if (showContributors) ContributorsDialog { showContributors = false }
 
     if (showClaude) {
         ClaudeConnectionDialog(

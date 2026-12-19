@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        com.blendra.app.ui.ThemeState.set(com.blendra.app.ui.Themes.byId(com.blendra.app.ui.AppSettings(this).themeId))
         setContent {
             BlendraTheme {
                 BlendraApp()

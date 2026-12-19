@@ -12,6 +12,12 @@ import androidx.compose.ui.platform.LocalContext
 import com.blendra.app.material.MaterialBinaries
 import com.blendra.app.material.MaterialCompiler
 
+private sealed interface Screen {
+    data object Theme : Screen
+    data object Home : Screen
+    class Editor(val action: StartAction) : Screen
+}
+
 private sealed interface StartupState {
     data class Loading(val percent: Int) : StartupState
     data class Ready(val binaries: MaterialBinaries) : StartupState
@@ -28,6 +34,9 @@ fun BlendraApp() {
     var state by remember { mutableStateOf<StartupState>(StartupState.Loading(0)) }
     val settings = remember { AppSettings(context) }
     var language by remember { mutableStateOf(settings.language) }
+    var themeId by remember { mutableStateOf(settings.themeId) }
+    var homeSettings by remember { mutableStateOf(false) }
+    var screen by remember { mutableStateOf<Screen>(if (settings.themeChosen) Screen.Home else Screen.Theme) }
 
     LaunchedEffect(Unit) {
         val main = Handler(Looper.getMainLooper())
@@ -49,7 +58,33 @@ fun BlendraApp() {
         when (val s = state) {
             is StartupState.Loading -> LoadingScreen(s.percent)
             is StartupState.Failed -> StartupError(s.message)
-            is StartupState.Ready -> EditorScreen(s.binaries, settings, language) { language = it; settings.language = it }
+            is StartupState.Ready -> when (val sc = screen) {
+                Screen.Theme -> ThemePicker(
+                    currentId = themeId,
+                    onPick = { ThemeState.set(it); themeId = it.id; settings.themeId = it.id },
+                    onContinue = { settings.themeChosen = true; screen = Screen.Home },
+                )
+                Screen.Home -> {
+                    HomeScreen(onStart = { screen = Screen.Editor(it) }, onSettings = { homeSettings = true })
+                    if (homeSettings) {
+                        SettingsDialog(
+                            language = language, showModo = settings.showModo, themeId = themeId,
+                            onLanguage = { language = it; settings.language = it },
+                            onShowModo = { settings.showModo = it },
+                            onTheme = { ThemeState.set(Themes.byId(it)); themeId = it; settings.themeId = it },
+                            onDismiss = { homeSettings = false },
+                        )
+                    }
+                }
+                is Screen.Editor -> EditorScreen(
+                    binaries = s.binaries, settings = settings, language = language,
+                    onLanguage = { language = it; settings.language = it },
+                    themeId = themeId,
+                    onTheme = { ThemeState.set(Themes.byId(it)); themeId = it; settings.themeId = it },
+                    start = sc.action,
+                    onHome = { screen = Screen.Home },
+                )
+            }
         }
     }
 }
