@@ -107,10 +107,10 @@ else{m.textContent=(j&&j.error)||("Server answered "+r.status+": "+t.slice(0,160
       const scope = oauthRequest.scope.length > 0 ? oauthRequest.scope : ["mcp:read", "mcp:write"];
       const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
         request: oauthRequest,
-        userId: `g:${user.sub}`,
+        userId: `google-${user.sub}`,
         metadata: { label: user.email },
         scope,
-        props: { userId: `g:${user.sub}`, login: user.email, name: user.name, relay: `user:${user.sub}` },
+        props: { userId: `google-${user.sub}`, login: user.email, name: user.name, relay: `user:${user.sub}` },
       });
       return new Response(JSON.stringify({ redirectTo }), {
         headers: { "Content-Type": "application/json", "Set-Cookie": cookie("", 0) },
