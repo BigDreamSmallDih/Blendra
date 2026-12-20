@@ -14,8 +14,8 @@ android {
         // still covers the vast majority of low-resource devices.
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
 
         // Limit native libraries to the ABIs real devices use. Keeps the APK
         // small; add x86_64 locally if you test on an emulator.
