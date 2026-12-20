@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +39,11 @@ fun ClaudeConnectionDialog(
     onConnect: (url: String, token: String) -> Unit,
     onDisconnect: () -> Unit,
     onDismiss: () -> Unit,
+    signedInEmail: String = "",
+    signingIn: Boolean = false,
+    signInError: String? = null,
+    onSignIn: () -> Unit = {},
+    onSignOut: () -> Unit = {},
 ) {
     var url by remember { mutableStateOf(initialUrl) }
     var token by remember { mutableStateOf(initialToken) }
@@ -52,6 +59,18 @@ fun ClaudeConnectionDialog(
             Column {
                 Text(statusText(status, t), fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
+                if (signedInEmail.isNotBlank()) {
+                    Text("${t.signedInAs} $signedInEmail", fontSize = 13.sp)
+                    TextButton(onClick = onSignOut, enabled = !signingIn) { Text(t.signOut) }
+                } else {
+                    Button(onClick = onSignIn, enabled = !signingIn && !active) {
+                        Text(if (signingIn) t.signingIn else t.signInGoogle)
+                    }
+                    signInError?.let { Text("${t.signInFailed}: $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                    Spacer(Modifier.height(6.dp))
+                    Text(t.orManual, fontSize = 11.sp, color = BlenderColors.TextDim)
+                }
+                Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },

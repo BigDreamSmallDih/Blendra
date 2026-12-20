@@ -42,6 +42,9 @@ import com.blendra.app.material.MaterialBinaries
 import com.blendra.app.mcp.CommandRunner
 import com.blendra.app.mcp.RelayClient
 import com.blendra.app.mcp.RelayHandler
+import com.blendra.app.auth.AuthClient
+import com.blendra.app.auth.AuthException
+import com.blendra.app.auth.GoogleSignIn
 import com.blendra.app.mcp.RelaySettings
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.storage.Autosave
@@ -109,6 +112,9 @@ fun EditorScreen(
     val relaySettings = remember { RelaySettings(context) }
     var claudeStatus by remember { mutableStateOf<RelayClient.Status>(RelayClient.Status.Off) }
     var showClaude by remember { mutableStateOf(false) }
+    var signedInEmail by remember { mutableStateOf(relaySettings.email) }
+    var signingIn by remember { mutableStateOf(false) }
+    var signInError by remember { mutableStateOf<String?>(null) }
     class Ask(val prompt: String, val answer: (Boolean) -> Unit)
     val asks = remember { mutableStateListOf<Ask>() }
     val relayHandler = remember(session) {
@@ -323,6 +329,31 @@ fun EditorScreen(
                 asks.clear()
             },
             onDismiss = { showClaude = false },
+            signedInEmail = signedInEmail,
+            signingIn = signingIn,
+            signInError = signInError,
+            onSignIn = {
+                signingIn = true; signInError = null
+                scope.launch {
+                    try {
+                        val idToken = GoogleSignIn.idToken(context)
+                        val serverUrl = relaySettings.url.takeIf { AuthClient.httpBase(it) != null } ?: AuthClient.DEFAULT_RELAY_URL
+                        val account = withContext(Dispatchers.IO) { AuthClient.exchange(serverUrl, idToken) }
+                        relaySettings.url = account.deviceUrl; relaySettings.token = account.deviceToken
+                        relaySettings.email = account.email.ifBlank { account.name }; relaySettings.enabled = true
+                        signedInEmail = relaySettings.email
+                        relay.start(account.deviceUrl, account.deviceToken)
+                    } catch (e: AuthException) {
+                        signInError = e.message
+                    } finally {
+                        signingIn = false
+                    }
+                }
+            },
+            onSignOut = {
+                relay.stop(); relaySettings.enabled = false
+                relaySettings.token = ""; relaySettings.email = ""; signedInEmail = ""
+            },
         )
     }
 

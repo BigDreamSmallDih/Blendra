@@ -91,5 +91,9 @@ dependencies {
     implementation(libs.filament.utils.android)
 
     implementation(libs.okhttp)
+    // Google Sign-In through Credential Manager (new: needed for "Continue with Google"; see docs/google-sign-in-setup.md).
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.googleid)
     testImplementation(libs.junit)
 }

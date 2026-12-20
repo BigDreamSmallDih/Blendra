@@ -14,6 +14,11 @@ class RelaySettings(context: Context) {
         get() = prefs.getString("token", "") ?: ""
         set(v) { prefs.edit().putString("token", v.trim()).apply() }
 
+    /** The Google account that is signed in (shown in the dialog); empty when signed out. */
+    var email: String
+        get() = prefs.getString("email", "") ?: ""
+        set(v) { prefs.edit().putString("email", v.trim()).apply() }
+
     /** Reconnect on the next launch. */
     var enabled: Boolean
         get() = prefs.getBoolean("enabled", false)

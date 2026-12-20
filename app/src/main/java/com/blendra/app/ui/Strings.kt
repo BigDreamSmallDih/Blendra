@@ -34,6 +34,8 @@ data class Strings(
     val mcpTitle: String, val serverAddress: String, val deviceToken: String, val mcpInfo: String,
     val connect: String, val disconnect: String, val notConnected: String, val connecting: String,
     val connected: String, val retrying: String, val mcpAsks: String,
+    val signInGoogle: String, val signingIn: String, val signOut: String, val signedInAs: String, val signInFailed: String,
+    val orManual: String,
     // settings
     val language: String, val showModo: String,
     // Modo
@@ -68,6 +70,8 @@ val EnglishStrings = Strings(
         "and every change can be undone. It works only while the app is open.",
     connect = "Connect", disconnect = "Disconnect", notConnected = "Not connected", connecting = "Connecting...",
     connected = "Connected", retrying = "Retrying", mcpAsks = "MCP asks",
+    signInGoogle = "Continue with Google", signingIn = "Signing in...", signOut = "Sign out", signedInAs = "Signed in as",
+    signInFailed = "Sign-in failed", orManual = "or enter a server and token yourself",
     language = "Language", showModo = "Show Modo",
     modoIdle = "Modo is waiting", modoCreating = "Modo is making", modoMoving = "Modo is moving",
     modoPainting = "Modo is painting", modoDeleting = "Modo is cleaning up", modoWorking = "Modo is working",
@@ -94,6 +98,8 @@ val IndonesianStrings = Strings(
         "meminta izinmu dulu, dan semua perubahan bisa diurungkan. Hanya berjalan selama app terbuka.",
     connect = "Sambungkan", disconnect = "Putuskan", notConnected = "Tidak tersambung", connecting = "Menyambung...",
     connected = "Tersambung", retrying = "Mencoba lagi", mcpAsks = "MCP meminta izin",
+    signInGoogle = "Masuk dengan Google", signingIn = "Sedang masuk...", signOut = "Keluar", signedInAs = "Masuk sebagai",
+    signInFailed = "Gagal masuk", orManual = "atau isi server dan token sendiri",
     language = "Bahasa", showModo = "Tampilkan Modo",
     modoIdle = "Modo menunggu", modoCreating = "Modo membuat", modoMoving = "Modo menggeser",
     modoPainting = "Modo mewarnai", modoDeleting = "Modo membereskan", modoWorking = "Modo bekerja",
