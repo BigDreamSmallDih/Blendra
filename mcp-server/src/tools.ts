@@ -43,12 +43,12 @@ async function run(hub: DeviceCaller, tool: string, args: unknown, timeoutMs: nu
 export function registerTools(server: McpServer, hub: DeviceCaller): void {
   server.tool(
     "get_guide",
-    "Read the Blendra guide first: coordinates, units, a good working loop, material and Mesh Engine tips. It needs no connection to the app.",
+    "Read the Blendra guide first: coordinates, units, a good working loop, material and DraMesh tips. It needs no connection to the app.",
     {},
     async (): Promise<ToolResult> => ({ content: [{ type: "text", text: GUIDE }] }),
   );
 
-  server.prompt("blendra_guide", "How to build well in Blendra (coordinates, workflow, Mesh Engine tips)", () => ({
+  server.prompt("blendra_guide", "How to build well in Blendra (coordinates, workflow, DraMesh tips)", () => ({
     messages: [{ role: "user", content: { type: "text", text: GUIDE } }],
   }));
   const createShape = {
@@ -190,7 +190,7 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
     (args) => run(hub, "delete_object", args, DELETE_TIMEOUT_MS),
   );
 
-  // ---- Mesh Engine 1.0 ---------------------------------------------------------------------------
+  // ---- DraMesh 1.0 ---------------------------------------------------------------------------
   const coord = z.number().min(-100).max(100);
   const meshMaterial = {
     name: z.string().min(1).max(100).optional(),
@@ -209,7 +209,7 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
 
   server.tool(
     "create_mesh",
-    "Create a free-form mesh from vertices and faces (Mesh Engine 1.0). Use it for any shape the primitives cannot make. " +
+    "Create a free-form mesh from vertices and faces (DraMesh 1.0). Use it for any shape the primitives cannot make. " +
       "Coordinates are in world space; the object's pivot is the centre of the mesh's bounding box. Up to 4000 vertices and 8000 triangles. " +
       "Check the result with `screenshot`; if it looks inside-out, reverse the vertex order of the faces.",
     { ...meshMaterial, ...meshGeometry },
@@ -230,11 +230,11 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
     (args) => run(hub, "get_mesh", args, READ_TIMEOUT_MS),
   );
 
-  // ---- Mesh Engine 1.1 -------------------------------------------------------------------------------
+  // ---- DraMesh 1.1 -------------------------------------------------------------------------------
   const meshId = id;
   server.tool(
     "join_objects",
-    "Merge several objects (primitives or meshes) into ONE new mesh object (Mesh Engine 1.1). Lowers the object count and makes a model easy to move as a whole. " +
+    "Merge several objects (primitives or meshes) into ONE new mesh object (DraMesh 1.1). Lowers the object count and makes a model easy to move as a whole. " +
       "The new mesh uses the FIRST object's material, so join parts of the same colour together. The sources are hidden, not deleted (set hide_sources false to keep them visible).",
     {
       ids: z.array(z.number().int().min(1)).min(2).max(50),
@@ -246,7 +246,7 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
 
   server.tool(
     "mirror_object",
-    "Mirror an object across a plane into a NEW mesh (Mesh Engine 1.1): build one side of a car, tank or character, then mirror it. " +
+    "Mirror an object across a plane into a NEW mesh (DraMesh 1.1): build one side of a car, tank or character, then mirror it. " +
       "axis x|y|z is the axis to flip, about is where the mirror plane sits on that axis (default 0). join true merges the original and the mirror into one symmetric mesh.",
     {
       id: meshId,
@@ -286,7 +286,7 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
 
   server.tool(
     "array_object",
-    "Repeat an object into ONE new mesh of count copies (Mesh Engine 1.2): fence posts, stairs, wheels, bolts, columns. " +
+    "Repeat an object into ONE new mesh of count copies (DraMesh 1.2): fence posts, stairs, wheels, bolts, columns. " +
       "mode linear shifts each copy by offset [x,y,z] (default [2,0,0]); mode radial spreads the copies around the axis x|y|z (default y) through center [x,y,z]. " +
       "The copies share the source's material. The source stays untouched. Stays within 8000 triangles in total.",
     {
@@ -303,7 +303,7 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
 
   server.tool(
     "deform_mesh",
-    "Bend the shape of a mesh object along an axis (Mesh Engine 1.2). mode taper makes one end narrower (amount -0.95 to 0.95; 0.5 halves the far end, negative flares it); " +
+    "Bend the shape of a mesh object along an axis (DraMesh 1.2). mode taper makes one end narrower (amount -0.95 to 0.95; 0.5 halves the far end, negative flares it); " +
       "mode twist turns the far end by amount degrees (-360 to 360), like a screw or a spiral tower. axis x|y|z is the direction of the length (default y). " +
       "Works best after subdivide_mesh, because only existing vertices move. Needs a mesh object.",
     { id: meshId, mode: z.enum(["taper", "twist"]), axis: z.enum(["x", "y", "z"]).optional(), amount: z.number().min(-360).max(360) },

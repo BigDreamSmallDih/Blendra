@@ -34,7 +34,7 @@ user watches it change on their screen, and Modo (a small white blob) walks to w
 - Glass, emissive lights and image textures are not available yet. Fake glass with a pale blue colour at roughness 0.05.
 - Use a small palette (3 to 5 colours) so the model looks designed.
 
-## Mesh Engine 1.0 (for shapes the primitives cannot make)
+## DraMesh 1.0 (for shapes the primitives cannot make)
 - create_lathe: spin a profile around Y. profile is [radius, y] from bottom to top. Start and end at radius 0 to close the
   solid. Example vase: [[0,0],[0.5,0],[0.6,0.3],[0.4,0.9],[0.25,1.2],[0.3,1.4],[0,1.4]]. Wheels, bottles, cups, lamps, columns.
 - create_extrude: pull a flat outline up. outline is [x, z] points on the ground; concave is fine. Walls, floors, signs, letters.
@@ -44,12 +44,12 @@ user watches it change on their screen, and Modo (a small white blob) walks to w
   edges. Flat sheets (leaves, flags) need double_sided true.
 - get_mesh returns the vertices in world space, update_mesh replaces them: read, change, write back. Limits: 4000
   vertices, 8000 triangles, coordinates within +-100.
-- Mesh Engine 1.1: join_objects merges parts into one mesh (it keeps the FIRST part's material, so join same-colour parts);
+- DraMesh 1.1: join_objects merges parts into one mesh (it keeps the FIRST part's material, so join same-colour parts);
   mirror_object builds the other half of a symmetric model; convert_to_mesh turns a primitive into an editable mesh;
   subdivide_mesh rounds a mesh (1 to 3 levels); smooth_mesh relaxes bumps; bevel_mesh chamfers the sharp edges of a
   closed solid (keep amount small, for example 0.02 to 0.1 on parts about 1 unit big). Bevel, subdivide and smooth need a mesh object,
   so call convert_to_mesh on primitives first. A source that was joined is hidden, not deleted.
-- Mesh Engine 1.2: array_object repeats a part into one mesh (linear rows or radial rings: wheels, bolts, fences, stairs);
+- DraMesh 1.2: array_object repeats a part into one mesh (linear rows or radial rings: wheels, bolts, fences, stairs);
   deform_mesh tapers or twists a mesh along an axis (subdivide first so there are enough vertices to bend smoothly).
 - Combine meshes and primitives: a car body from create_extrude, wheels from create_lathe, lights from spheres.
 

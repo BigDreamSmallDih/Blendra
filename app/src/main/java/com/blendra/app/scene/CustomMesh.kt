@@ -4,7 +4,7 @@ import com.blendra.app.transform.Transform
 import com.blendra.app.transform.Vec3
 
 /**
- * A free-form triangle mesh (Mesh Engine 1.0). Vertices are stored normalised so the mesh's
+ * A free-form triangle mesh (DraMesh 1.0). Vertices are stored normalised so the mesh's
  * bounding box fills the unit box [-0.5, 0.5]^3; the object's transform scale holds the real size
  * and its position the bounding-box centre. That keeps picking, the selection outline and the
  * gizmo identical for primitives and custom meshes.

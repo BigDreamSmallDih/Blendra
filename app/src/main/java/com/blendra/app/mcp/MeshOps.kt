@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 class MeshOpException(message: String) : Exception(message)
 
 /**
- * Mesh Engine 1.1 operations on world-space triangle meshes: join, mirror, convert, Loop subdivision,
+ * DraMesh 1.1 operations on world-space triangle meshes: join, mirror, convert, Loop subdivision,
  * Laplacian smoothing and edge bevel. Everything here is pure Kotlin so it can be unit tested.
  */
 object MeshOps {
@@ -74,7 +74,7 @@ object MeshOps {
         return MeshSpec(pos, tris, m.smooth, m.doubleSided)
     }
 
-    // ---- Mesh Engine 1.2: array and deform --------------------------------------------------------------------
+    // ---- DraMesh 1.2: array and deform --------------------------------------------------------------------
 
     /** `count` copies, each shifted by (dx, dy, dz) more than the one before (the first copy stays in place). */
     fun arrayLinear(m: MeshSpec, count: Int, dx: Float, dy: Float, dz: Float): MeshSpec = join(

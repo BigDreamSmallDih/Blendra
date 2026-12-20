@@ -206,7 +206,7 @@ test("the guide is served as a tool, a prompt and server instructions", async ()
   const c = await client();
   const r: any = await c.callTool({ name: "get_guide", arguments: {} });
   const text: string = r.content[0].text;
-  assert.ok(text.includes("Mesh Engine 1.0") && text.includes("Y is up"));
+  assert.ok(text.includes("DraMesh 1.0") && text.includes("Y is up"));
   assert.ok((c.getInstructions() ?? "").includes("Blendra guide"));
   const prompts = (await c.listPrompts()).prompts.map((p) => p.name);
   assert.deepEqual(prompts, ["blendra_guide"]);

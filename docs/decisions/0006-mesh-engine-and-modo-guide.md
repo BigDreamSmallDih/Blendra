@@ -1,4 +1,4 @@
-# 0006: Mesh Engine 1.0 and the Modo guide
+# 0006: DraMesh (was "Mesh Engine") 1.0 and the Modo guide
 
 ## Mesh Engine 1.0
 - Free-form meshes are objects of kind `MESH` carrying a `CustomMesh` (vertices, triangles, smooth, double-sided).

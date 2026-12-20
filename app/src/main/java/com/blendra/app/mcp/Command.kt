@@ -67,7 +67,7 @@ sealed interface Command {
     data object InspectScene : Command
     data object ExportScene : Command
 
-    /** Mesh Engine 1.0: a free-form mesh described in world coordinates. */
+    /** DraMesh 1.0: a free-form mesh described in world coordinates. */
     class CreateMesh(val name: String?, val mesh: MeshSpec, val material: MaterialPatch?) : Command
 
     /** Replaces the geometry of an existing mesh object (world coordinates, as `get_mesh` reports them). */
@@ -76,7 +76,7 @@ sealed interface Command {
     /** Reads a mesh object's geometry back (world coordinates). */
     data class GetMesh(val id: Int) : Command
 
-    // ---- Mesh Engine 1.1 -------------------------------------------------------------------------------
+    // ---- DraMesh 1.1 -------------------------------------------------------------------------------
     /** Merges objects into one new mesh (the first object's material); the sources are hidden, not deleted. */
     data class JoinObjects(val ids: List<Int>, val name: String?, val hideSources: Boolean) : Command
 

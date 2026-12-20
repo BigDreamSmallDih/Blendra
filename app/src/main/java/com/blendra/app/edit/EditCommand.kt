@@ -73,7 +73,7 @@ class MaterialChange(val id: Int, val before: ObjectMaterial, val after: ObjectM
         if (next is MaterialChange && next.id == id) MaterialChange(id, before, next.after) else null
 }
 
-/** Replaced the geometry of a mesh object (Mesh Engine `update_mesh`). */
+/** Replaced the geometry of a mesh object (DraMesh `update_mesh`). */
 class MeshChange(
     val id: Int,
     val beforeMesh: CustomMesh, val beforeTransform: Transform,

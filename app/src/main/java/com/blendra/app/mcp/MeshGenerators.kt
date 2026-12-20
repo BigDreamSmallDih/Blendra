@@ -11,7 +11,7 @@ class MeshSpec(val positions: FloatArray, val triangles: IntArray, val smooth: B
     val triangleCount: Int get() = triangles.size / 3
 }
 
-/** Pure functions that build [MeshSpec]s for the lathe and extrude tools (Mesh Engine 1.0). */
+/** Pure functions that build [MeshSpec]s for the lathe and extrude tools (DraMesh 1.0). */
 object MeshGenerators {
 
     /**
