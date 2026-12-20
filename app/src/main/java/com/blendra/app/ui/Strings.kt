@@ -26,6 +26,7 @@ data class Strings(
     val location: String, val rotation: String, val scale: String, val material: String, val rough: String, val metal: String,
     // files
     val fileUnreadable: String, val cannotOpen: String, val projectSaved: String, val saveFailed: String,
+    val importGlb: String, val glbImportFailed: String, val glbImported: String, val glbImportedReduced: String,
     val glbExported: String, val glbFailed: String, val nothingToExport: String,
     // dialogs
     val deleteBody: String, val cancel: String, val openProjectTitle: String, val openProjectBody: String,
@@ -61,7 +62,8 @@ val EnglishStrings = Strings(
     noActiveObject = "No active object", location = "Location", rotation = "Rotation", scale = "Scale",
     material = "Material", rough = "Rough", metal = "Metal",
     fileUnreadable = "Could not read that file (or it is too large)", cannotOpen = "Cannot open",
-    projectSaved = "Project saved", saveFailed = "Could not save the project", glbExported = "Exported GLB",
+    projectSaved = "Project saved", saveFailed = "Could not save the project", importGlb = "Import GLB…", glbImportFailed = "Could not import the GLB", glbImported = "Imported model", glbImportedReduced = "Imported model (simplified to fit the mesh limits)",
+    glbExported = "Exported GLB",
     glbFailed = "Could not export the GLB", nothingToExport = "Nothing visible to export",
     deleteBody = "You can bring it back with Edit > Undo.", cancel = "Cancel", openProjectTitle = "Open project?",
     openProjectBody = "This replaces the current scene. Unsaved changes are lost.", open = "Open", ok = "OK",
@@ -90,7 +92,8 @@ val IndonesianStrings = Strings(
     noActiveObject = "Tidak ada objek aktif", location = "Posisi", rotation = "Rotasi", scale = "Skala",
     material = "Material", rough = "Kasar", metal = "Logam",
     fileUnreadable = "File tidak bisa dibaca (atau terlalu besar)", cannotOpen = "Tidak bisa membuka",
-    projectSaved = "Project disimpan", saveFailed = "Project gagal disimpan", glbExported = "GLB diekspor",
+    projectSaved = "Project disimpan", saveFailed = "Project gagal disimpan", importGlb = "Impor GLB…", glbImportFailed = "GLB gagal diimpor", glbImported = "Model diimpor", glbImportedReduced = "Model diimpor (disederhanakan agar muat batas mesh)",
+    glbExported = "GLB diekspor",
     glbFailed = "GLB gagal diekspor", nothingToExport = "Tidak ada objek terlihat untuk diekspor",
     deleteBody = "Bisa dikembalikan lewat Edit > Urungkan.", cancel = "Batal", openProjectTitle = "Buka project?",
     openProjectBody = "Scene sekarang akan diganti. Perubahan yang belum disimpan hilang.", open = "Buka", ok = "OK",

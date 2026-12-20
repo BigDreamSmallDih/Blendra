@@ -39,6 +39,7 @@ fun Header(
     onRedo: () -> Unit,
     onOpenProject: () -> Unit,
     onSaveProject: () -> Unit,
+    onImportGlb: () -> Unit,
     onExportGlb: () -> Unit,
     claudeStatus: RelayClient.Status,
     onClaude: () -> Unit,
@@ -71,6 +72,7 @@ fun Header(
             Item(tourLabel(s)) { onTour(); close() }
             Item(s.openProject) { onOpenProject(); close() }
             Item(s.saveProject) { onSaveProject(); close() }
+            Item(s.importGlb) { onImportGlb(); close() }
             Item(s.exportGlb) { onExportGlb(); close() }
             Item(s.settings) { onSettings(); close() }
             Item(homeTextFor(s).tutorial) { onTutorial(); close() }

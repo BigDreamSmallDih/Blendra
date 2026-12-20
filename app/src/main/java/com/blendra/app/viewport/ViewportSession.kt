@@ -461,6 +461,13 @@ class ViewportSession(binaries: MaterialBinaries) {
         return specs.size
     }
 
+    /** Adds an imported GLB as one custom mesh (undoable) and selects it. */
+    fun importMesh(r: com.blendra.app.storage.GlbImporter.ImportResult) {
+        val placed = CustomMesh.place(r.spec.positions, r.spec.triangles, r.spec.smooth, r.spec.doubleSided)
+        val material = r.color?.let { ObjectMaterial(it[0], it[1], it[2]) } ?: ObjectMaterial.DEFAULT
+        remoteControl.createMesh("Imported", placed.mesh, placed.transform, material)
+    }
+
     /** Visible objects as a binary glTF, or null when there is nothing to export. */
     fun exportGlb(): ByteArray? {
         val meshes = HashMap<ObjectKind, MeshData>()

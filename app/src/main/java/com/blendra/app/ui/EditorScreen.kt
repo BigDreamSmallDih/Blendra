@@ -168,6 +168,21 @@ fun EditorScreen(
             }
         }
     }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val bytes = readLimited(context, uri, com.blendra.app.storage.GlbImporter.MAX_FILE_BYTES)
+            val s = session
+            if (bytes == null || s == null) { toast(context, str.fileUnreadable); return@launch }
+            try {
+                val r = withContext(kotlinx.coroutines.Dispatchers.Default) { com.blendra.app.storage.GlbImporter.parse(bytes) }
+                if (scene.objects.size >= com.blendra.app.mcp.CommandLimits.MAX_OBJECTS) { toast(context, str.glbImportFailed); return@launch }
+                s.importMesh(r)
+                toast(context, if (r.reduced) str.glbImportedReduced else str.glbImported)
+            } catch (e: com.blendra.app.storage.GlbImporter.GlbException) {
+                toast(context, "${str.glbImportFailed}: ${e.message}")
+            }
+        }
+    }
     val glbLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("model/gltf-binary")) { uri ->
         val bytes = session?.exportGlb()
         if (uri != null && bytes != null) {
@@ -212,6 +227,7 @@ fun EditorScreen(
             onContributors = { showContributors = true },
             onTour = { showTour = true },
             targets = targets,
+            onImportGlb = { importLauncher.launch(arrayOf("model/gltf-binary", "application/octet-stream", "*/*")) },
             onExportGlb = {
                 if (scene.objects.none { it.visible }) toast(context, str.nothingToExport)
                 else glbLauncher.launch("Untitled.glb")
