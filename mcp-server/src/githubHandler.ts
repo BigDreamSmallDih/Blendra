@@ -1,11 +1,16 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
+export const STATE_TTL = 600;
+export const stateCookieName = cookieName;
+
 export interface OAuthEnv {
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
+  GOOGLE_CLIENT_ID?: string;
+  AUTH_SECRET?: string;
   ALLOWED_GITHUB_USERNAMES?: string;
 }
 
@@ -35,18 +40,12 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
   const url = new URL(request.url);
   const isHttps = url.protocol === "https:";
 
-  if (url.pathname === "/authorize" && request.method === "GET") {
-    let oauthRequest: AuthRequest;
-    try {
-      oauthRequest = await env.OAUTH_PROVIDER.parseAuthRequest(request);
-    } catch (err) {
-      return new Response(err instanceof Error ? err.message : "Invalid OAuth request", { status: 400 });
+  if (url.pathname === "/login/github" && request.method === "GET") {
+    // The chooser page (login.ts) already stored the request and set the state cookie.
+    const state = url.searchParams.get("state") ?? "";
+    if (!state || state !== readCookie(request, cookieName(isHttps)) || !(await env.OAUTH_KV.get(`gh_state:${state}`))) {
+      return new Response("Invalid or expired sign-in. Start again from the connector.", { status: 400 });
     }
-
-    const state = crypto.randomUUID();
-    await env.OAUTH_KV.put(`gh_state:${state}`, JSON.stringify(oauthRequest), {
-      expirationTtl: STATE_TTL_SECONDS,
-    });
 
     const ghAuth = new URL("https://github.com/login/oauth/authorize");
     ghAuth.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
@@ -56,10 +55,7 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
 
     return new Response(null, {
       status: 302,
-      headers: {
-        Location: ghAuth.toString(),
-        "Set-Cookie": `${cookieName(isHttps)}=${encodeURIComponent(state)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${STATE_TTL_SECONDS}${isHttps ? "; Secure" : ""}`,
-      },
+      headers: { Location: ghAuth.toString() },
     });
   }
 
@@ -145,7 +141,8 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
       userId: String(ghUser.id),
       metadata: { label: ghUser.login },
       scope,
-      props: { userId: String(ghUser.id), login: ghUser.login, name: ghUser.name ?? ghUser.login },
+      // The GitHub owner keeps the original shared relay, so the existing device token keeps working.
+      props: { userId: String(ghUser.id), login: ghUser.login, name: ghUser.name ?? ghUser.login, relay: "relay" },
     });
 
     return new Response(null, {

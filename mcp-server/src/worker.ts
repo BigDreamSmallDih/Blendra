@@ -6,10 +6,12 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { hasBearerWeb } from "./authWeb.js";
 import { DeviceError, type DeviceCaller } from "./device.js";
 import { handleGitHubOAuth, type OAuthEnv } from "./githubHandler.js";
+import { loadGoogleKeys, parseUserDeviceToken, userDeviceToken, verifyGoogleIdToken } from "./googleAuth.js";
+import { handleLogin } from "./login.js";
 import { GUIDE, registerTools } from "./tools.js";
 
 interface Env extends OAuthEnv {
-  DEVICE_TOKEN: string;
+  DEVICE_TOKEN?: string;
   RELAY: DurableObjectNamespace<DeviceRelay>;
 }
 
@@ -21,7 +23,7 @@ const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
 const mcpApiHandler = {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: unknown): Promise<Response> {
     if (request.method !== "POST") {
       return json(405, { jsonrpc: "2.0", error: { code: -32000, message: "Method not allowed." }, id: null });
     }
@@ -34,7 +36,9 @@ const mcpApiHandler = {
       return json(400, { error: "invalid or too large JSON body" });
     }
 
-    const relay = env.RELAY.get(env.RELAY.idFromName("relay"));
+    // Which app is addressed: the GitHub owner uses the shared relay, each Google account has its own.
+    const relayName = (ctx as { props?: { relay?: unknown } } | undefined)?.props?.relay;
+    const relay = env.RELAY.get(env.RELAY.idFromName(typeof relayName === "string" && relayName ? relayName : "relay"));
     const caller: DeviceCaller = {
       async call(tool, args, timeoutMs) {
         const res = await relay.fetch("https://relay/call", {
@@ -64,16 +68,53 @@ const defaultHandler = {
     if (url.pathname === "/healthz") return json(200, { ok: true });
 
     if (url.pathname === "/device") {
-      if (!env.DEVICE_TOKEN || env.DEVICE_TOKEN.length < 24) {
-        return json(500, { error: "server is not configured: DEVICE_TOKEN needs a secret of 24+ characters" });
-      }
       if (request.headers.get("Upgrade") !== "websocket") return json(426, { error: "websocket required" });
-      if (!(await hasBearerWeb(request, env.DEVICE_TOKEN))) return json(401, { error: "unauthorized" });
-      const relay = env.RELAY.get(env.RELAY.idFromName("relay"));
+      let relayName: string | null = null;
+      if (env.DEVICE_TOKEN && env.DEVICE_TOKEN.length >= 24 && (await hasBearerWeb(request, env.DEVICE_TOKEN))) relayName = "relay";
+      else if (env.AUTH_SECRET && env.AUTH_SECRET.length >= 24) {
+        const header = request.headers.get("Authorization");
+        const sub = header?.startsWith("Bearer ") ? await parseUserDeviceToken(env.AUTH_SECRET, header.slice(7)) : null;
+        if (sub) relayName = `user:${sub}`;
+      }
+      if (!relayName) {
+        if (!env.DEVICE_TOKEN && !env.AUTH_SECRET) return json(500, { error: "server is not configured: set DEVICE_TOKEN or AUTH_SECRET" });
+        return json(401, { error: "unauthorized" });
+      }
+      const relay = env.RELAY.get(env.RELAY.idFromName(relayName));
       return relay.fetch(new Request("https://relay/connect", request));
     }
 
-    if (url.pathname === "/authorize" || url.pathname === "/callback") {
+    // The app trades a Google ID token for its own device token (stateless: an HMAC of the account id).
+    if (url.pathname === "/auth/google" && request.method === "POST") {
+      if (!env.GOOGLE_CLIENT_ID || !env.AUTH_SECRET || env.AUTH_SECRET.length < 24) {
+        return json(503, { error: "Google sign-in is not set up on this server." });
+      }
+      const text = await request.text();
+      if (text.length > 10_000) return json(400, { error: "request too large" });
+      let idToken = "";
+      try {
+        idToken = String((JSON.parse(text) as { idToken?: unknown }).idToken ?? "");
+      } catch {
+        return json(400, { error: "bad request" });
+      }
+      try {
+        const user = await verifyGoogleIdToken(idToken, env.GOOGLE_CLIENT_ID, loadGoogleKeys, Math.floor(Date.now() / 1000));
+        return json(200, {
+          email: user.email,
+          name: user.name,
+          deviceToken: await userDeviceToken(env.AUTH_SECRET, user.sub),
+          deviceUrl: `wss://${url.host}/device`,
+          mcpUrl: `${url.origin}/mcp`,
+        });
+      } catch (err) {
+        return json(401, { error: `Google sign-in was refused (${err instanceof Error ? err.message : "invalid token"}).` });
+      }
+    }
+
+    if (url.pathname === "/authorize" || url.pathname === "/login/google" || url.pathname === "/google/callback") {
+      return handleLogin(request, env);
+    }
+    if (url.pathname === "/login/github" || url.pathname === "/callback") {
       return handleGitHubOAuth(request, env);
     }
 
