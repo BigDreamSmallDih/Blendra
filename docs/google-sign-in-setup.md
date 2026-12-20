@@ -20,3 +20,16 @@ Never send a password or the "client secret".
 
 Note: the debug key changed once, so the already installed Blendra must be uninstalled before installing the next APK
 (Android refuses to update an app signed with a different key). Export your projects first (File, Save).
+
+## After the client IDs exist (what is still manual)
+
+1. **Redirect URI for the connector page.** In Google Cloud Console open Credentials, then the **Blendra Web** client, and under
+   **Authorized redirect URIs** add `https://blendra.yosiznz4.workers.dev/google/callback`. Save. (The phone sign-in does not need this; the
+   "Continue with Google" button on the Claude connector login page does.)
+2. **Worker secret `AUTH_SECRET`.** In the Cloudflare dashboard open the Worker, Settings, Variables and Secrets, add a **Secret** named
+   `AUTH_SECRET` with a long random value (32+ characters, for example from a password manager). It signs each account's device token.
+   Changing it later signs everyone out.
+3. `GOOGLE_CLIENT_ID` is already in `mcp-server/wrangler.toml` (it is public). Redeploy the Worker.
+4. Each person: open the app, MCP, **Continue with Google**. Then add the connector URL `https://blendra.yosiznz4.workers.dev/mcp` in their AI
+   app and pick **Continue with Google** with the same account on the login page. The GitHub owner sign-in still works and keeps using the
+   original shared relay and device token.
