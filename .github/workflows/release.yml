@@ -1,9 +1,14 @@
 name: Release
 
-# Push a tag such as v0.1.0 to build the tests, the APK and a GitHub Release with the APK attached.
+# Push a tag such as v0.1.0, or run this workflow by hand with a tag name, to test, build the APK and publish a GitHub Release with it.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create, for example v0.1.0 (notes come from docs/releases/<tag>.md)"
+        required: true
 
 permissions:
   contents: write
@@ -13,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Tag name
+        run: echo "TAG=${{ inputs.tag || github.ref_name }}" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,12 +30,13 @@ jobs:
       - name: Build APK
         run: ./gradlew :app:assembleDebug --stacktrace
       - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk "Blendra-${GITHUB_REF_NAME}.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "Blendra-${TAG}.apk"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "Blendra-${GITHUB_REF_NAME}.apk" \
-            --title "Blendra ${GITHUB_REF_NAME}" \
-            --notes-file docs/releases/${GITHUB_REF_NAME}.md \
+          gh release create "$TAG" "Blendra-${TAG}.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Blendra ${TAG}" \
+            --notes-file docs/releases/${TAG}.md \
             --prerelease
