@@ -466,6 +466,7 @@ class ViewportSession(binaries: MaterialBinaries) {
         val placed = CustomMesh.place(r.spec.positions, r.spec.triangles, r.spec.smooth, r.spec.doubleSided)
         val material = r.color?.let { ObjectMaterial(it[0], it[1], it[2]) } ?: ObjectMaterial.DEFAULT
         remoteControl.createMesh("Imported", placed.mesh, placed.transform, material)
+        frameSelected()
     }
 
     /** Visible objects as a binary glTF, or null when there is nothing to export. */
