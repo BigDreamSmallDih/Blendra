@@ -37,7 +37,9 @@ const mcpApiHandler = {
     }
 
     // Which app is addressed: the GitHub owner uses the shared relay, each Google account has its own.
-    const relayName = (ctx as { props?: { relay?: unknown } } | undefined)?.props?.relay;
+    const props = (ctx as { props?: { relay?: unknown; login?: unknown } } | undefined)?.props;
+    const relayName = props?.relay;
+    const login = typeof props?.login === "string" && typeof relayName === "string" && relayName.startsWith("user:") ? props.login : "";
     const relay = env.RELAY.get(env.RELAY.idFromName(typeof relayName === "string" && relayName ? relayName : "relay"));
     const caller: DeviceCaller = {
       async call(tool, args, timeoutMs) {
@@ -46,7 +48,17 @@ const mcpApiHandler = {
           body: JSON.stringify({ tool, args, timeoutMs }),
         });
         const out = (await res.json()) as { ok: boolean; result?: unknown; error?: string };
-        if (!out.ok) throw new DeviceError(out.error ?? "The app rejected the command.");
+        if (!out.ok) {
+          // Name the account, so a mismatch between the app's Google account and the connector's is obvious.
+          const notConnected = (out.error ?? "").startsWith("The Blendra app is not connected");
+          if (notConnected && login) {
+            throw new DeviceError(
+              `The Blendra app is not connected for ${login}. In Blendra tap MCP, sign in with Google using exactly this account and press Connect. ` +
+                "If the app is signed in with a different account, sign out there or reconnect this connector with the other account.",
+            );
+          }
+          throw new DeviceError(out.error ?? "The app rejected the command.");
+        }
         return out.result;
       },
     };
