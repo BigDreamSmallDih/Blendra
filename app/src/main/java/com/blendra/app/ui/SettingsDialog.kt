@@ -24,10 +24,10 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SettingsDialog(
     language: Language,
-    showModo: Boolean,
+    showBlen: Boolean,
     themeId: String,
     onLanguage: (Language) -> Unit,
-    onShowModo: (Boolean) -> Unit,
+    onShowBlen: (Boolean) -> Unit,
     onTheme: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -55,8 +55,8 @@ fun SettingsDialog(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.showModo, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Switch(checked = showModo, onCheckedChange = onShowModo)
+                    Text(s.showBlen, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Switch(checked = showBlen, onCheckedChange = onShowBlen)
                 }
             }
         },

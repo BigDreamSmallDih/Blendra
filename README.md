@@ -20,7 +20,7 @@ connect over the Model Context Protocol (MCP) and model with you while you watch
 - Colour, roughness and metal per object. Rename, hide, duplicate, delete (with confirmation).
 - Save and open projects (JSON), export the scene as GLB (for Blender, Godot, Unity), automatic save and a start menu with templates.
 - Ten colour themes (Studio Dark, Studio Light, Dark High Contrast, Catppuccin Mocha and Latte, Rose Pine, Gruvbox, Nord, Cozy Cocoa, Cozy Cream).
-- English and Bahasa Indonesia. Modo, the pixel mascot, gives a guided tour of the buttons and shows what the AI is doing.
+- English and Bahasa Indonesia. Blen, the pixel mascot, gives a guided tour of the buttons and shows what the AI is doing.
 
 **DraMesh (the mesh engine)**
 - Free-form meshes from points and faces, lathe (vases, wheels), extrude from a floor plan.
@@ -39,7 +39,7 @@ connect over the Model Context Protocol (MCP) and model with you while you watch
 ## Try it
 
 1. Download the latest APK from the **Actions** tab (open the newest green run, then *Artifacts*), or build it yourself (below).
-2. Install it on an Android 8.0+ phone with OpenGL ES 3.0. Pick a theme, take the tour with Modo, and start modeling.
+2. Install it on an Android 8.0+ phone with OpenGL ES 3.0. Pick a theme, take the tour with Blen, and start modeling.
 3. To model with an AI: tap **MCP** in the app, then follow [`mcp-server/README.md`](mcp-server/README.md) to run your own free server and add it as a connector.
    Sign-in with Google needs a Google Cloud OAuth client: [`docs/google-sign-in-setup.md`](docs/google-sign-in-setup.md).
 

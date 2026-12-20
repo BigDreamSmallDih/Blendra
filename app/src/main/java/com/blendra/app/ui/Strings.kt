@@ -37,16 +37,16 @@ data class Strings(
     val signInGoogle: String, val signingIn: String, val signOut: String, val signedInAs: String, val signInFailed: String,
     val orManual: String,
     // settings
-    val language: String, val showModo: String,
-    // Modo
-    val modoIdle: String, val modoCreating: String, val modoMoving: String, val modoPainting: String,
-    val modoDeleting: String, val modoWorking: String,
+    val language: String, val showBlen: String,
+    // Blen
+    val blenIdle: String, val blenCreating: String, val blenMoving: String, val blenPainting: String,
+    val blenDeleting: String, val blenWorking: String,
 ) {
     fun openedProject(n: Int) = if (this === IndonesianStrings) "Project dibuka ($n objek)" else "Opened project ($n objects)"
     fun deleteTitle(name: String) = if (this === IndonesianStrings) "Hapus $name?" else "Delete $name?"
     fun mcpDeletePrompt(name: String) = if (this === IndonesianStrings) "MCP ingin menghapus \"$name\"." else "MCP wants to delete \"$name\"."
     fun retryingWith(reason: String) = "$retrying: $reason"
-    fun modoCreatingNamed(name: String) = "$modoCreating $name"
+    fun blenCreatingNamed(name: String) = "$blenCreating $name"
 }
 
 val EnglishStrings = Strings(
@@ -72,9 +72,9 @@ val EnglishStrings = Strings(
     connected = "Connected", retrying = "Retrying", mcpAsks = "MCP asks",
     signInGoogle = "Continue with Google", signingIn = "Signing in...", signOut = "Sign out", signedInAs = "Signed in as",
     signInFailed = "Sign-in failed", orManual = "or enter a server and token yourself",
-    language = "Language", showModo = "Show Modo",
-    modoIdle = "Modo is waiting", modoCreating = "Modo is making", modoMoving = "Modo is moving",
-    modoPainting = "Modo is painting", modoDeleting = "Modo is cleaning up", modoWorking = "Modo is working",
+    language = "Language", showBlen = "Show Blen",
+    blenIdle = "Blen is waiting", blenCreating = "Blen is making", blenMoving = "Blen is moving",
+    blenPainting = "Blen is painting", blenDeleting = "Blen is cleaning up", blenWorking = "Blen is working",
 )
 
 val IndonesianStrings = Strings(
@@ -100,9 +100,9 @@ val IndonesianStrings = Strings(
     connected = "Tersambung", retrying = "Mencoba lagi", mcpAsks = "MCP meminta izin",
     signInGoogle = "Masuk dengan Google", signingIn = "Sedang masuk...", signOut = "Keluar", signedInAs = "Masuk sebagai",
     signInFailed = "Gagal masuk", orManual = "atau isi server dan token sendiri",
-    language = "Bahasa", showModo = "Tampilkan Modo",
-    modoIdle = "Modo menunggu", modoCreating = "Modo membuat", modoMoving = "Modo menggeser",
-    modoPainting = "Modo mewarnai", modoDeleting = "Modo membereskan", modoWorking = "Modo bekerja",
+    language = "Bahasa", showBlen = "Tampilkan Blen",
+    blenIdle = "Blen menunggu", blenCreating = "Blen membuat", blenMoving = "Blen menggeser",
+    blenPainting = "Blen mewarnai", blenDeleting = "Blen membereskan", blenWorking = "Blen bekerja",
 )
 
 fun stringsFor(language: Language): Strings = if (language == Language.ID) IndonesianStrings else EnglishStrings

@@ -1,4 +1,4 @@
-# 0006: DraMesh (was "Mesh Engine") 1.0 and the Modo guide
+# 0006: DraMesh (was "Mesh Engine") 1.0 and the Blen guide
 
 ## Mesh Engine 1.0
 - Free-form meshes are objects of kind `MESH` carrying a `CustomMesh` (vertices, triangles, smooth, double-sided).
@@ -11,7 +11,7 @@
 - Project files are version 3 (`mesh` per object); older files still load. GLB export writes one glTF mesh per object.
 - Not yet: boolean operations, union, mirror, deformers (planned for Mesh Engine 2.0 once 1.0 is tested on devices).
 
-## Modo guide
+## Blen guide
 - One text (`mcp-server/src/guide.ts`) is served as MCP server instructions, as the `blendra_guide` prompt and by the
   `get_guide` tool, because clients differ in which of the three they surface.
 

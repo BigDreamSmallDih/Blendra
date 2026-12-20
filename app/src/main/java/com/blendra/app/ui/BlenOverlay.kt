@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.blendra.app.modo.ModoSprite
+import com.blendra.app.blen.BlenSprite
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.viewport.RemoteActivity
 import com.blendra.app.viewport.RemoteVerb
@@ -49,32 +49,32 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class ModoForm { BLOB, CUBE, SPHERE, CYLINDER }
+private enum class BlenForm { BLOB, CUBE, SPHERE, CYLINDER }
 
 private val CELL = 3.dp
-private val ModoWidth = CELL * ModoSprite.columns
-private val ModoHeight = CELL * ModoSprite.height
+private val BlenWidth = CELL * BlenSprite.columns
+private val BlenHeight = CELL * BlenSprite.height
 private val Ink = Color(0xFFFFFFFF)
 
 /**
- * Modo, the mascot. He waits in the bottom-left corner. When an AI changes the scene through MCP he walks to the
+ * Blen, the mascot. He waits in the bottom-left corner. When an AI changes the scene through MCP he walks to the
  * object it touched, turns into the shape being made (cube, sphere, cylinder) and goes home when the work stops.
  */
 @Composable
-fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) {
+fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) {
     val s = LocalStrings.current
     val dens = LocalDensity.current
     BoxWithConstraints(modifier) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        val bodyW = with(dens) { ModoWidth.toPx() }
-        val bodyH = with(dens) { ModoHeight.toPx() }
+        val bodyW = with(dens) { BlenWidth.toPx() }
+        val bodyH = with(dens) { BlenHeight.toPx() }
         val margin = with(dens) { 12.dp.toPx() }
         val home = Offset(margin, h - bodyH - margin)
 
         val pos = remember { Animatable(home, Offset.VectorConverter) }
         val morph = remember { Animatable(1f) }
-        var form by remember { mutableStateOf(ModoForm.BLOB) }
+        var form by remember { mutableStateOf(BlenForm.BLOB) }
         var label by remember { mutableStateOf<String?>(null) }
         var working by remember { mutableStateOf(false) }
         var facing by remember { mutableStateOf(1f) }
@@ -98,25 +98,25 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                 working = true
                 stamp++
                 label = when (ev.verb) {
-                    RemoteVerb.CREATE -> ev.name?.let { s.modoCreatingNamed(it) } ?: s.modoCreating
-                    RemoteVerb.MOVE -> s.modoMoving
-                    RemoteVerb.PAINT -> s.modoPainting
-                    RemoteVerb.DELETE -> s.modoDeleting
-                    RemoteVerb.OTHER -> s.modoWorking
+                    RemoteVerb.CREATE -> ev.name?.let { s.blenCreatingNamed(it) } ?: s.blenCreating
+                    RemoteVerb.MOVE -> s.blenMoving
+                    RemoteVerb.PAINT -> s.blenPainting
+                    RemoteVerb.DELETE -> s.blenDeleting
+                    RemoteVerb.OTHER -> s.blenWorking
                 }
                 val shape = when (ev.kind) {
-                    ObjectKind.CUBE -> ModoForm.CUBE
-                    ObjectKind.SPHERE -> ModoForm.SPHERE
-                    ObjectKind.CYLINDER, ObjectKind.CAPSULE, ObjectKind.CONE -> ModoForm.CYLINDER
-                    ObjectKind.TORUS -> ModoForm.SPHERE
-                    ObjectKind.PLANE, ObjectKind.WEDGE, ObjectKind.MESH -> ModoForm.CUBE
-                    null -> ModoForm.BLOB
+                    ObjectKind.CUBE -> BlenForm.CUBE
+                    ObjectKind.SPHERE -> BlenForm.SPHERE
+                    ObjectKind.CYLINDER, ObjectKind.CAPSULE, ObjectKind.CONE -> BlenForm.CYLINDER
+                    ObjectKind.TORUS -> BlenForm.SPHERE
+                    ObjectKind.PLANE, ObjectKind.WEDGE, ObjectKind.MESH -> BlenForm.CUBE
+                    null -> BlenForm.BLOB
                 }
-                if (ev.verb == RemoteVerb.CREATE && shape != ModoForm.BLOB) {
+                if (ev.verb == RemoteVerb.CREATE && shape != BlenForm.BLOB) {
                     launch {
                         morph.animateTo(0f, tween(90)); form = shape; morph.animateTo(1f, tween(120))
                         delay(800)
-                        morph.animateTo(0f, tween(90)); form = ModoForm.BLOB; morph.animateTo(1f, tween(120))
+                        morph.animateTo(0f, tween(90)); form = BlenForm.BLOB; morph.animateTo(1f, tween(120))
                     }
                 }
                 val x = ev.screenX
@@ -134,7 +134,7 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
             }
         }
 
-        val bob = rememberInfiniteTransition(label = "modo-bob")
+        val bob = rememberInfiniteTransition(label = "blen-bob")
         val phase by bob.animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(if (working) 450 else 1500, easing = LinearEasing), RepeatMode.Restart),
@@ -162,7 +162,7 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
             }
             Canvas(
                 Modifier
-                    .size(ModoWidth, ModoHeight)
+                    .size(BlenWidth, BlenHeight)
                     .graphicsLayer {
                         // Squash and stretch, lean into the walking direction, little hop while working.
                         scaleX = morph.value * (1f + 0.04f * wave) * (if (moving) 1.06f else 1f)
@@ -172,7 +172,7 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                     },
             ) {
                 when (form) {
-                    ModoForm.BLOB -> drawBlob(CELL.toPx(), wiggle = if (working) phase else 0f)
+                    BlenForm.BLOB -> drawBlob(CELL.toPx(), wiggle = if (working) phase else 0f)
                     else -> drawShape(form)
                 }
                 if (working && !moving) drawSparkles(phase)
@@ -184,37 +184,37 @@ fun ModoOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
 private fun DrawScope.drawBlob(cell: Float, wiggle: Float) {
     // Legs shuffle one cell sideways in turns while working.
     val shift = if (wiggle > 0.5f) cell else 0f
-    for (r in 0 until ModoSprite.height) for (c in 0 until ModoSprite.columns) {
-        if (!ModoSprite.isWhite(c, r)) continue
+    for (r in 0 until BlenSprite.height) for (c in 0 until BlenSprite.columns) {
+        if (!BlenSprite.isWhite(c, r)) continue
         val isLeg = r >= 12
         val dx = if (isLeg && (c / 4) % 2 == 0) shift else 0f
         drawRect(Ink, Offset(c * cell + dx, r * cell), Size(cell + 0.5f, cell + 0.5f))
     }
 }
 
-/** Modo as the 3D shape he is making: a simple outline (transparent inside) with the same two eyes. */
-private fun DrawScope.drawShape(form: ModoForm) {
+/** Blen as the 3D shape he is making: a simple outline (transparent inside) with the same two eyes. */
+private fun DrawScope.drawShape(form: BlenForm) {
     val stroke = Stroke(width = 3.dp.toPx())
     val pad = 4.dp.toPx()
     val w = size.width
     val h = size.height
     when (form) {
-        ModoForm.CUBE -> {
+        BlenForm.CUBE -> {
             val side = h - 2 * pad
             val left = (w - side) / 2
             drawRect(Ink, Offset(left, pad), Size(side, side), style = stroke)
         }
-        ModoForm.SPHERE -> {
+        BlenForm.SPHERE -> {
             val d = h - 2 * pad
             drawCircle(Ink, d / 2, Offset(w / 2, h / 2), style = stroke)
         }
-        ModoForm.CYLINDER -> {
+        BlenForm.CYLINDER -> {
             val cw = w * 0.62f
             val left = (w - cw) / 2
             val r = androidx.compose.ui.geometry.CornerRadius(cw / 2, cw / 2)
             drawRoundRect(Ink, Offset(left, pad), Size(cw, h - 2 * pad), r, style = stroke)
         }
-        ModoForm.BLOB -> Unit
+        BlenForm.BLOB -> Unit
     }
     val eyeW = 3.dp.toPx()
     val eyeH = h * 0.26f

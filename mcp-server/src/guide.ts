@@ -1,12 +1,12 @@
 /**
- * The Modo guide: what an AI needs to know to build well in Blendra. It is sent as the MCP server's
+ * The Blen guide: what an AI needs to know to build well in Blendra. It is sent as the MCP server's
  * `instructions`, offered as the `blendra_guide` prompt and returned by the `get_guide` tool, so every
  * client sees it whichever of those it supports. Keep it factual: it must match what the app really does.
  */
-export const GUIDE = `# Blendra guide (written by Modo, the app's mascot)
+export const GUIDE = `# Blendra guide (written by Blen, the app's mascot)
 
 Blendra is a 3D modeling editor running on the user's Android phone. You edit the live scene through these tools; the
-user watches it change on their screen, and Modo (a small white blob) walks to whatever you are working on.
+user watches it change on their screen, and Blen (a small white blob) walks to whatever you are working on.
 
 ## Space and units
 - Right-handed, Y is up. The ground is the XZ plane at y = 0. 1 unit is about 1 metre.

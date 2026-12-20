@@ -97,8 +97,8 @@ fun EditorScreen(
     var showContributors by remember { mutableStateOf(false) }
     val targets = remember { TourTargets() }
     var showTour by remember { mutableStateOf(!settings.tourSeen) }
-    var showModo by remember { mutableStateOf(settings.showModo) }
-    val modoEvents = remember { kotlinx.coroutines.channels.Channel<com.blendra.app.viewport.RemoteActivity>(32, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST) }
+    var showBlen by remember { mutableStateOf(settings.showBlen) }
+    val blenEvents = remember { kotlinx.coroutines.channels.Channel<com.blendra.app.viewport.RemoteActivity>(32, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -251,11 +251,11 @@ fun EditorScreen(
                             autosave = null
                         }
                         s?.setOnViewChanged { view = it }
-                        s?.setOnRemoteActivity { modoEvents.trySend(it) }
+                        s?.setOnRemoteActivity { blenEvents.trySend(it) }
                     },
                 )
-                if (showModo && claudeStatus == RelayClient.Status.Connected) {
-                    ModoOverlay(modoEvents, Modifier.fillMaxSize())
+                if (showBlen && claudeStatus == RelayClient.Status.Connected) {
+                    BlenOverlay(blenEvents, Modifier.fillMaxSize())
                 }
                 ViewportInfo(selectedName = selected?.name, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
                 GizmoOverlay(view?.gizmo)
@@ -284,7 +284,7 @@ fun EditorScreen(
             }
         }
     }
-    if (showTour) ModoTour(targets) { showTour = false; settings.tourSeen = true }
+    if (showTour) BlenTour(targets) { showTour = false; settings.tourSeen = true }
     }
 
     if (confirmDelete) {
@@ -300,10 +300,10 @@ fun EditorScreen(
     if (showSettings) {
         SettingsDialog(
             language = language,
-            showModo = showModo,
+            showBlen = showBlen,
             themeId = themeId,
             onLanguage = onLanguage,
-            onShowModo = { showModo = it; settings.showModo = it },
+            onShowBlen = { showBlen = it; settings.showBlen = it },
             onTheme = onTheme,
             onDismiss = { showSettings = false },
         )

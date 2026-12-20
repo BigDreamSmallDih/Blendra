@@ -68,9 +68,9 @@ fun BlendraApp() {
                     HomeScreen(onStart = { screen = Screen.Editor(it) }, onSettings = { homeSettings = true })
                     if (homeSettings) {
                         SettingsDialog(
-                            language = language, showModo = settings.showModo, themeId = themeId,
+                            language = language, showBlen = settings.showBlen, themeId = themeId,
                             onLanguage = { language = it; settings.language = it },
-                            onShowModo = { settings.showModo = it },
+                            onShowBlen = { settings.showBlen = it },
                             onTheme = { ThemeState.set(Themes.byId(it)); themeId = it; settings.themeId = it },
                             onDismiss = { homeSettings = false },
                         )

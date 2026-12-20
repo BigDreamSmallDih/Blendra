@@ -3,7 +3,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Blendra mark: a soft isometric cube (cream top, terracotta left, amber right) with Modo's two eyes. -->
+    <!-- Blendra mark: a soft isometric cube (cream top, terracotta left, amber right) with Blen's two eyes. -->
     <path android:fillColor="#F4E7D3" android:pathData="M54,27 L79,41.5 L54,56 L29,41.5 Z" />
     <path android:fillColor="#C8714A" android:pathData="M29,41.5 L54,56 L54,85 L29,70.5 Z" />
     <path android:fillColor="#E7A25A" android:pathData="M79,41.5 L54,56 L54,85 L79,70.5 Z" />

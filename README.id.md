@@ -20,7 +20,7 @@ Model Context Protocol (MCP) dan membuat model bersamamu, sementara kamu menonto
 - Warna, kekasaran, dan logam per objek. Ganti nama, sembunyikan, duplikat, hapus (dengan konfirmasi).
 - Simpan dan buka project (JSON), ekspor scene ke GLB (untuk Blender, Godot, Unity), simpan otomatis, dan menu awal dengan template.
 - Sepuluh tema warna (Studio Dark, Studio Light, Dark High Contrast, Catppuccin Mocha dan Latte, Rose Pine, Gruvbox, Nord, Cozy Cocoa, Cozy Cream).
-- Bahasa Inggris dan Bahasa Indonesia. Modo, maskot pixel, memandu tur tombol dan menunjukkan apa yang sedang dikerjakan AI.
+- Bahasa Inggris dan Bahasa Indonesia. Blen, maskot pixel, memandu tur tombol dan menunjukkan apa yang sedang dikerjakan AI.
 
 **DraMesh (mesin mesh)**
 - Mesh bebas dari titik dan sisi, benda putar (lathe: vas, roda), extrude dari denah.
@@ -39,7 +39,7 @@ Model Context Protocol (MCP) dan membuat model bersamamu, sementara kamu menonto
 ## Coba sekarang
 
 1. Unduh APK terbaru dari tab **Actions** (buka run hijau paling baru, lalu *Artifacts*), atau build sendiri (di bawah).
-2. Pasang di HP Android 8.0+ yang mendukung OpenGL ES 3.0. Pilih tema, ikuti tur bareng Modo, lalu mulai membuat model.
+2. Pasang di HP Android 8.0+ yang mendukung OpenGL ES 3.0. Pilih tema, ikuti tur bareng Blen, lalu mulai membuat model.
 3. Untuk membuat model bersama AI: ketuk **MCP** di app, lalu ikuti [`mcp-server/README.md`](mcp-server/README.md) untuk menjalankan server gratismu sendiri dan menambahkannya sebagai konektor.
    Masuk dengan Google butuh OAuth client Google Cloud: [`docs/google-sign-in-setup.md`](docs/google-sign-in-setup.md).
 

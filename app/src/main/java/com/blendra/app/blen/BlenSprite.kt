@@ -1,11 +1,11 @@
-package com.blendra.app.modo
+package com.blendra.app.blen
 
 /**
- * Modo, the Blendra mascot: a white blob drawn as pixel art (19 x 16 cells).
+ * Blen, the Blendra mascot: a white blob drawn as pixel art (19 x 16 cells).
  * `#` = white outline, eyes and legs. The inside is filled by [fillCells] so the sprite stays readable on
  * top of the 3D view.
  */
-object ModoSprite {
+object BlenSprite {
     val rows: List<String> = listOf(
         ".##############....",
         ".#............####.",
