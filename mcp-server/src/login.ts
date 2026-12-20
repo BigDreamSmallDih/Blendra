@@ -63,9 +63,18 @@ export async function handleLogin(request: Request, env: OAuthEnv): Promise<Resp
       200,
       `<h1>Signing in...</h1><p id="m">One moment.</p><script>
 const h=new URLSearchParams(location.hash.slice(1));
+const q=new URLSearchParams(location.search);
+const m=document.getElementById("m");
+const gerr=h.get("error")||q.get("error");
+if(gerr){m.textContent="Google refused: "+gerr+(h.get("error_description")?" ("+h.get("error_description")+")":"");}
+else if(!h.get("id_token")){m.textContent="Google did not return a sign-in token. Start again from the connector.";}
+else{
 fetch("/google/callback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id_token:h.get("id_token"),state:h.get("state")})})
-.then(r=>r.json()).then(j=>{if(j.redirectTo){location.replace(j.redirectTo)}else{document.getElementById("m").textContent=j.error||"Sign-in failed."}})
-.catch(()=>{document.getElementById("m").textContent="Sign-in failed."});
+.then(async r=>{const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+if(j&&j.redirectTo){location.replace(j.redirectTo)}
+else{m.textContent=(j&&j.error)||("Server answered "+r.status+": "+t.slice(0,160))}})
+.catch(e=>{m.textContent="Could not reach the server: "+e});
+}
 </script>`,
     );
   }
@@ -93,18 +102,22 @@ fetch("/google/callback",{method:"POST",headers:{"Content-Type":"application/jso
     } catch (err) {
       return fail(401, `Google sign-in was refused (${err instanceof Error ? err.message : "invalid token"}).`);
     }
-    const oauthRequest = JSON.parse(stored) as AuthRequest;
-    const scope = oauthRequest.scope.length > 0 ? oauthRequest.scope : ["mcp:read", "mcp:write"];
-    const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
-      request: oauthRequest,
-      userId: `g:${user.sub}`,
-      metadata: { label: user.email },
-      scope,
-      props: { userId: `g:${user.sub}`, login: user.email, name: user.name, relay: `user:${user.sub}` },
-    });
-    return new Response(JSON.stringify({ redirectTo }), {
-      headers: { "Content-Type": "application/json", "Set-Cookie": cookie("", 0) },
-    });
+    try {
+      const oauthRequest = JSON.parse(stored) as AuthRequest;
+      const scope = oauthRequest.scope.length > 0 ? oauthRequest.scope : ["mcp:read", "mcp:write"];
+      const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
+        request: oauthRequest,
+        userId: `g:${user.sub}`,
+        metadata: { label: user.email },
+        scope,
+        props: { userId: `g:${user.sub}`, login: user.email, name: user.name, relay: `user:${user.sub}` },
+      });
+      return new Response(JSON.stringify({ redirectTo }), {
+        headers: { "Content-Type": "application/json", "Set-Cookie": cookie("", 0) },
+      });
+    } catch (err) {
+      return fail(500, `The server could not finish the sign-in (${err instanceof Error ? err.message : "unknown error"}).`);
+    }
   }
 
   return new Response("Not Found", { status: 404 });
