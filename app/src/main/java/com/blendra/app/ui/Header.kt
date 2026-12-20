@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.blendra.app.mcp.RelayClient
@@ -59,11 +61,11 @@ fun Header(
 ) {
     val s = LocalStrings.current
     Row(
-        Modifier.fillMaxWidth().height(32.dp).background(BlenderColors.Header),
+        Modifier.fillMaxWidth().height(38.dp).background(BlenderColors.Header),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-            Text("Blendra", color = BlenderColors.Text, fontSize = 12.sp)
+            Text("Blendra", color = BlenderColors.Accent, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
         MenuButton(s.file, Modifier.tourTarget(targets, "file")) { close ->
             Item(tourLabel(s)) { onTour(); close() }
@@ -139,10 +141,10 @@ private fun MenuButton(label: String, modifier: Modifier = Modifier, content: @C
     var expanded by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxHeight().then(modifier)) {
         Box(
-            Modifier.fillMaxHeight().clickable { expanded = true }.padding(horizontal = 9.dp),
+            Modifier.padding(vertical = 5.dp).fillMaxHeight().clip(RoundedCornerShape(9.dp)).clickable { expanded = true }.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, color = BlenderColors.Text, fontSize = 12.sp)
+            Text(label, color = BlenderColors.Text, fontSize = 13.sp)
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             content { expanded = false }

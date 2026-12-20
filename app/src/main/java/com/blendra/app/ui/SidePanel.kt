@@ -55,10 +55,12 @@ fun SidePanel(
 ) {
     Column(
         Modifier
+            .padding(6.dp)
             .width(216.dp)
             .fillMaxHeight()
+            .clip(RoundedCornerShape(16.dp))
             .background(BlenderColors.Panel)
-            .border(1.dp, BlenderColors.Border),
+            .border(1.dp, BlenderColors.Border, RoundedCornerShape(16.dp)),
     ) {
         Outliner(scene, onSelect, onToggleVisible)
         Box(Modifier.fillMaxWidth().height(1.dp).background(BlenderColors.Border))
@@ -82,10 +84,12 @@ private fun Outliner(scene: SceneSnapshot, onSelect: (Int) -> Unit, onToggleVisi
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(22.dp)
+                        .height(24.dp)
+                        .padding(horizontal = 4.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(if (isSelected) BlenderColors.Selected else BlenderColors.PanelAlt)
                         .clickable { onSelect(obj.id) }
-                        .padding(start = 32.dp, end = 6.dp),
+                        .padding(start = 24.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BlenderIcon(kindIcon(obj), BlenderColors.Orange, 14.dp)

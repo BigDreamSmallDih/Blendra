@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.blendra.app.gizmo.EditorTool
 
@@ -21,8 +22,8 @@ import com.blendra.app.gizmo.EditorTool
 @Composable
 fun ToolBar(tool: EditorTool, onTool: (EditorTool) -> Unit) {
     Column(
-        Modifier.width(40.dp).fillMaxHeight().background(BlenderColors.Header).padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        Modifier.padding(6.dp).width(44.dp).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(BlenderColors.Panel).padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         listOf(
@@ -33,9 +34,9 @@ fun ToolBar(tool: EditorTool, onTool: (EditorTool) -> Unit) {
         ).forEach { (t, icon) ->
             Box(
                 Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(if (t == tool) BlenderColors.Accent else BlenderColors.Header)
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (t == tool) BlenderColors.Accent else Color.Transparent)
                     .clickable { onTool(t) },
                 contentAlignment = Alignment.Center,
             ) {

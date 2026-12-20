@@ -64,6 +64,16 @@ object Themes {
             text = c(0xEBDBB2), textDim = c(0xA89984), accent = c(0x83A598), selected = c(0x45585E), orange = c(0xFE8019),
         ),
         Palette(
+            "cozy_cocoa", "Cozy Cocoa", true,
+            header = c(0x2B2420), panel = c(0x241E1A), panelAlt = c(0x1C1714), field = c(0x4A3F38), border = c(0x3A312B),
+            text = c(0xF0E6DA), textDim = c(0xB8A898), accent = c(0xE0A96D), selected = c(0x4F3D2E), orange = c(0xF2A65A),
+        ),
+        Palette(
+            "cozy_cream", "Cozy Cream", false,
+            header = c(0xE9DECD), panel = c(0xF3EADB), panelAlt = c(0xFBF5EA), field = c(0xD8C9B3), border = c(0xD2C2A9),
+            text = c(0x3B3128), textDim = c(0x6E6052), accent = c(0xB8693A), selected = c(0xEBCFB2), orange = c(0xC4631A),
+        ),
+        Palette(
             "nord", "Nord", true,
             header = c(0x3B4252), panel = c(0x2E3440), panelAlt = c(0x262B35), field = c(0x4C566A), border = c(0x20242C),
             text = c(0xD8DEE9), textDim = c(0x9AA5B8), accent = c(0x88C0D0), selected = c(0x445468), orange = c(0xEBCB8B),
