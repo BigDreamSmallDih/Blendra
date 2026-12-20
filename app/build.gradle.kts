@@ -24,6 +24,17 @@ android {
         }
     }
 
+    // A fixed debug key (a public, throwaway one: the password is "android"), so every CI build has the same
+    // SHA-1 and Google Sign-In can recognise the app. Never use it for releases.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("blendra-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         debug {
             // x86_64 only so debug builds also run on emulators; release stays ARM-only.
