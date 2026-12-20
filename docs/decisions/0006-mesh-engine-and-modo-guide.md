@@ -16,5 +16,5 @@
   `get_guide` tool, because clients differ in which of the three they surface.
 
 ## Interface
-- Themes are palettes behind `ThemeState`; `BlenderColors` reads the active palette. Font: Google Sans (4 weights).
-  The Google Sans files come from the owner; check their licence before publishing the repository.
+- Themes are palettes behind `ThemeState`; `BlenderColors` reads the active palette. Font: Plus Jakarta Sans (4 weights, SIL Open Font License; replaced Google Sans, which is proprietary, before the repository went public).
+  The licence text is in docs/licenses.

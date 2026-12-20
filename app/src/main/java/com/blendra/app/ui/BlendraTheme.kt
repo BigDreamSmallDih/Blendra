@@ -33,32 +33,32 @@ object BlenderColors {
     val AxisZ = Color(0xFF2890FF)
 }
 
-/** Google Sans, four weights. */
-val GoogleSans = FontFamily(
-    Font(R.font.google_sans_regular, FontWeight.Normal),
-    Font(R.font.google_sans_medium, FontWeight.Medium),
-    Font(R.font.google_sans_semibold, FontWeight.SemiBold),
-    Font(R.font.google_sans_bold, FontWeight.Bold),
+/** Plus Jakarta Sans (SIL Open Font License), four weights. */
+val AppFont = FontFamily(
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
 )
 
 private fun googleSansTypography(): Typography {
     val t = Typography()
     return Typography(
-        displayLarge = t.displayLarge.copy(fontFamily = GoogleSans),
-        displayMedium = t.displayMedium.copy(fontFamily = GoogleSans),
-        displaySmall = t.displaySmall.copy(fontFamily = GoogleSans),
-        headlineLarge = t.headlineLarge.copy(fontFamily = GoogleSans),
-        headlineMedium = t.headlineMedium.copy(fontFamily = GoogleSans),
-        headlineSmall = t.headlineSmall.copy(fontFamily = GoogleSans),
-        titleLarge = t.titleLarge.copy(fontFamily = GoogleSans),
-        titleMedium = t.titleMedium.copy(fontFamily = GoogleSans),
-        titleSmall = t.titleSmall.copy(fontFamily = GoogleSans),
-        bodyLarge = t.bodyLarge.copy(fontFamily = GoogleSans),
-        bodyMedium = t.bodyMedium.copy(fontFamily = GoogleSans),
-        bodySmall = t.bodySmall.copy(fontFamily = GoogleSans),
-        labelLarge = t.labelLarge.copy(fontFamily = GoogleSans),
-        labelMedium = t.labelMedium.copy(fontFamily = GoogleSans),
-        labelSmall = t.labelSmall.copy(fontFamily = GoogleSans),
+        displayLarge = t.displayLarge.copy(fontFamily = AppFont),
+        displayMedium = t.displayMedium.copy(fontFamily = AppFont),
+        displaySmall = t.displaySmall.copy(fontFamily = AppFont),
+        headlineLarge = t.headlineLarge.copy(fontFamily = AppFont),
+        headlineMedium = t.headlineMedium.copy(fontFamily = AppFont),
+        headlineSmall = t.headlineSmall.copy(fontFamily = AppFont),
+        titleLarge = t.titleLarge.copy(fontFamily = AppFont),
+        titleMedium = t.titleMedium.copy(fontFamily = AppFont),
+        titleSmall = t.titleSmall.copy(fontFamily = AppFont),
+        bodyLarge = t.bodyLarge.copy(fontFamily = AppFont),
+        bodyMedium = t.bodyMedium.copy(fontFamily = AppFont),
+        bodySmall = t.bodySmall.copy(fontFamily = AppFont),
+        labelLarge = t.labelLarge.copy(fontFamily = AppFont),
+        labelMedium = t.labelMedium.copy(fontFamily = AppFont),
+        labelSmall = t.labelSmall.copy(fontFamily = AppFont),
     )
 }
 
