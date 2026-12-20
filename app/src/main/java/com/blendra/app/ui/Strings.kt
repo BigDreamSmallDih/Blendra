@@ -38,6 +38,7 @@ data class Strings(
     val orManual: String,
     // settings
     val language: String, val showBlen: String,
+    val fontLabel: String, val fontImport: String, val fontReset: String, val fontCustom: String, val fontBad: String,
     // Blen
     val blenIdle: String, val blenCreating: String, val blenMoving: String, val blenPainting: String,
     val blenDeleting: String, val blenWorking: String,
@@ -73,6 +74,7 @@ val EnglishStrings = Strings(
     signInGoogle = "Continue with Google", signingIn = "Signing in...", signOut = "Sign out", signedInAs = "Signed in as",
     signInFailed = "Sign-in failed", orManual = "or enter a server and token yourself",
     language = "Language", showBlen = "Show Blen",
+    fontLabel = "Font", fontImport = "Use my own font", fontReset = "Back to default", fontCustom = "Your font", fontBad = "Pick .ttf or .otf font files",
     blenIdle = "Blen is waiting", blenCreating = "Blen is making", blenMoving = "Blen is moving",
     blenPainting = "Blen is painting", blenDeleting = "Blen is cleaning up", blenWorking = "Blen is working",
 )
@@ -101,6 +103,7 @@ val IndonesianStrings = Strings(
     signInGoogle = "Masuk dengan Google", signingIn = "Sedang masuk...", signOut = "Keluar", signedInAs = "Masuk sebagai",
     signInFailed = "Gagal masuk", orManual = "atau isi server dan token sendiri",
     language = "Bahasa", showBlen = "Tampilkan Blen",
+    fontLabel = "Font", fontImport = "Pakai font sendiri", fontReset = "Kembali ke bawaan", fontCustom = "Font kamu", fontBad = "Pilih file font .ttf atau .otf",
     blenIdle = "Blen menunggu", blenCreating = "Blen membuat", blenMoving = "Blen menggeser",
     blenPainting = "Blen mewarnai", blenDeleting = "Blen membereskan", blenWorking = "Blen bekerja",
 )

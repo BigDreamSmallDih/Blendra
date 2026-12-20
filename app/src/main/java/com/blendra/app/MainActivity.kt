@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         com.blendra.app.ui.ThemeState.set(com.blendra.app.ui.Themes.byId(com.blendra.app.ui.AppSettings(this).themeId))
+        com.blendra.app.ui.FontState.set(com.blendra.app.ui.FontStore(this).load())
         setContent {
             BlendraTheme {
                 BlendraApp()

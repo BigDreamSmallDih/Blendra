@@ -54,6 +54,7 @@ fun SettingsDialog(
                     Themes.all.forEach { p -> PalettePreview(p, selected = p.id == themeId, onClick = { onTheme(p.id) }) }
                 }
                 Spacer(Modifier.height(8.dp))
+                FontRow()
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(s.showBlen, fontSize = 14.sp, modifier = Modifier.weight(1f))
                     Switch(checked = showBlen, onCheckedChange = onShowBlen)
@@ -62,4 +63,33 @@ fun SettingsDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(s.close) } },
     )
+}
+
+/** Choose your own font files (for example Google Sans) instead of the built-in Plus Jakarta Sans. */
+@androidx.compose.runtime.Composable
+private fun FontRow() {
+    val s = LocalStrings.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var bad by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val store = FontStore(context)
+            if (store.import(uris) > 0) { FontState.set(store.load()); bad = false } else bad = true
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (FontState.custom != null) "${s.fontLabel}: ${s.fontCustom}" else "${s.fontLabel}: Plus Jakarta Sans",
+            fontSize = 14.sp, modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.TextButton(onClick = { picker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream")) }) {
+            Text(s.fontImport, fontSize = 12.sp)
+        }
+    }
+    if (FontState.custom != null) {
+        androidx.compose.material3.TextButton(onClick = { FontStore(context).clear(); FontState.set(null) }) { Text(s.fontReset, fontSize = 12.sp) }
+    }
+    if (bad) Text(s.fontBad, fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
 }

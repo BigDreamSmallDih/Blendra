@@ -41,7 +41,7 @@ val AppFont = FontFamily(
     Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
 )
 
-private fun googleSansTypography(): Typography {
+private fun typographyFor(AppFont: FontFamily): Typography {
     val t = Typography()
     return Typography(
         displayLarge = t.displayLarge.copy(fontFamily = AppFont),
@@ -62,7 +62,7 @@ private fun googleSansTypography(): Typography {
     )
 }
 
-private val Fonts = googleSansTypography()
+private val BuiltInTypography = typographyFor(AppFont)
 
 @Composable
 fun BlendraTheme(content: @Composable () -> Unit) {
@@ -85,5 +85,7 @@ fun BlendraTheme(content: @Composable () -> Unit) {
         extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(10.dp), medium = RoundedCornerShape(14.dp),
         large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(24.dp),
     )
-    MaterialTheme(colorScheme = scheme, typography = Fonts, shapes = shapes, content = content)
+    val custom = FontState.custom
+    val typography = if (custom == null) BuiltInTypography else androidx.compose.runtime.remember(custom) { typographyFor(custom) }
+    MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes, content = content)
 }
