@@ -38,7 +38,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.blendra.app.blen.BlenSprite
+import com.blendra.app.blen.BlenArt
+import com.blendra.app.blen.BlenForm
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.viewport.RemoteActivity
 import com.blendra.app.viewport.RemoteVerb
@@ -49,16 +50,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class BlenForm { BLOB, CUBE, SPHERE, CYLINDER }
-
 private val CELL = 3.dp
-private val BlenWidth = CELL * BlenSprite.columns
-private val BlenHeight = CELL * BlenSprite.height
+private val BlenWidth = CELL * BlenArt.COLUMNS
+private val BlenHeight = CELL * BlenArt.ROWS
 private val Ink = Color(0xFFFFFFFF)
 
 /**
  * Blen, the mascot. He waits in the bottom-left corner. When an AI changes the scene through MCP he walks to the
- * object it touched, turns into the shape being made (cube, sphere, cylinder) and goes home when the work stops.
+ * object it touched, turns into the shape being made (cube, sphere, cylinder, cone) and goes home when the work stops.
  */
 @Composable
 fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) {
@@ -74,7 +73,7 @@ fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
 
         val pos = remember { Animatable(home, Offset.VectorConverter) }
         val morph = remember { Animatable(1f) }
-        var form by remember { mutableStateOf(BlenForm.BLOB) }
+        var form by remember { mutableStateOf(BlenForm.CUBE) }
         var label by remember { mutableStateOf<String?>(null) }
         var working by remember { mutableStateOf(false) }
         var facing by remember { mutableStateOf(1f) }
@@ -107,16 +106,17 @@ fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                 val shape = when (ev.kind) {
                     ObjectKind.CUBE -> BlenForm.CUBE
                     ObjectKind.SPHERE -> BlenForm.SPHERE
-                    ObjectKind.CYLINDER, ObjectKind.CAPSULE, ObjectKind.CONE -> BlenForm.CYLINDER
+                    ObjectKind.CYLINDER, ObjectKind.CAPSULE -> BlenForm.CYLINDER
+                    ObjectKind.CONE -> BlenForm.CONE
                     ObjectKind.TORUS -> BlenForm.SPHERE
                     ObjectKind.PLANE, ObjectKind.WEDGE, ObjectKind.MESH -> BlenForm.CUBE
-                    null -> BlenForm.BLOB
+                    null -> null
                 }
-                if (ev.verb == RemoteVerb.CREATE && shape != BlenForm.BLOB) {
+                if (ev.verb == RemoteVerb.CREATE && shape != null && shape != BlenForm.CUBE) {
                     launch {
                         morph.animateTo(0f, tween(90)); form = shape; morph.animateTo(1f, tween(120))
                         delay(800)
-                        morph.animateTo(0f, tween(90)); form = BlenForm.BLOB; morph.animateTo(1f, tween(120))
+                        morph.animateTo(0f, tween(90)); form = BlenForm.CUBE; morph.animateTo(1f, tween(120))
                     }
                 }
                 val x = ev.screenX
@@ -171,54 +171,24 @@ fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                         translationY = if (working && !moving) -3f * dens.density * (wave * 0.5f + 0.5f) else 0f
                     },
             ) {
-                when (form) {
-                    BlenForm.BLOB -> drawBlob(CELL.toPx(), wiggle = if (working) phase else 0f)
-                    else -> drawShape(form)
-                }
+                drawBlen(form, CELL.toPx(), wiggle = if (working) phase else 0f)
                 if (working && !moving) drawSparkles(phase)
             }
         }
     }
 }
 
-private fun DrawScope.drawBlob(cell: Float, wiggle: Float) {
-    // Legs shuffle one cell sideways in turns while working.
+private fun DrawScope.drawBlen(form: BlenForm, cell: Float, wiggle: Float) {
+    // While working the legs shuffle one cell sideways in turns.
     val shift = if (wiggle > 0.5f) cell else 0f
-    for (r in 0 until BlenSprite.height) for (c in 0 until BlenSprite.columns) {
-        if (!BlenSprite.isWhite(c, r)) continue
-        val isLeg = r >= 12
-        val dx = if (isLeg && (c / 4) % 2 == 0) shift else 0f
-        drawRect(Ink, Offset(c * cell + dx, r * cell), Size(cell + 0.5f, cell + 0.5f))
+    BlenArt.rows(form).forEachIndexed { r, line ->
+        line.forEachIndexed { c, ch ->
+            val argb = BlenArt.color(ch) ?: return@forEachIndexed
+            val isLeg = ch == 'D' || ch == 'L'
+            val dx = if (isLeg && (c / 5) % 2 == 0) shift else 0f
+            drawRect(Color(argb), Offset(c * cell + dx, r * cell), Size(cell + 0.5f, cell + 0.5f))
+        }
     }
-}
-
-/** Blen as the 3D shape he is making: a simple outline (transparent inside) with the same two eyes. */
-private fun DrawScope.drawShape(form: BlenForm) {
-    val stroke = Stroke(width = 3.dp.toPx())
-    val pad = 4.dp.toPx()
-    val w = size.width
-    val h = size.height
-    when (form) {
-        BlenForm.CUBE -> {
-            val side = h - 2 * pad
-            val left = (w - side) / 2
-            drawRect(Ink, Offset(left, pad), Size(side, side), style = stroke)
-        }
-        BlenForm.SPHERE -> {
-            val d = h - 2 * pad
-            drawCircle(Ink, d / 2, Offset(w / 2, h / 2), style = stroke)
-        }
-        BlenForm.CYLINDER -> {
-            val cw = w * 0.62f
-            val left = (w - cw) / 2
-            val r = androidx.compose.ui.geometry.CornerRadius(cw / 2, cw / 2)
-            drawRoundRect(Ink, Offset(left, pad), Size(cw, h - 2 * pad), r, style = stroke)
-        }
-        BlenForm.BLOB -> Unit
-    }
-    val eyeW = 3.dp.toPx()
-    val eyeH = h * 0.26f
-    for (x in listOf(w * 0.38f, w * 0.62f)) drawRect(Ink, Offset(x - eyeW / 2, h * 0.34f), Size(eyeW, eyeH))
 }
 
 private fun DrawScope.drawSparkles(phase: Float) {

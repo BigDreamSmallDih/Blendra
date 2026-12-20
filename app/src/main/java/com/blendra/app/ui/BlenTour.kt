@@ -46,7 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.blendra.app.blen.BlenSprite
+import com.blendra.app.blen.BlenArt
+import com.blendra.app.blen.BlenForm
 import kotlin.math.roundToInt
 
 /** Where the real buttons are on screen, so the tour can point at them. */
@@ -145,7 +146,7 @@ fun BlenTour(targets: TourTargets, onClose: () -> Unit) {
                     .padding(12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BlenFace(Modifier.size(30.dp, 26.dp))
+                    BlenFace(Modifier.size(32.dp, 34.dp))
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(step.title, color = BlenderColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -167,20 +168,18 @@ fun BlenTour(targets: TourTargets, onClose: () -> Unit) {
     }
 }
 
-/** Blen's pixel sprite as a small icon (white outline, soft white body). */
+/** Blen's pixel art as a small icon (the cube body). */
 @Composable
 fun BlenFace(modifier: Modifier = Modifier) {
     Canvas(modifier) {
-        val cell = minOf(size.width / BlenSprite.columns, size.height / BlenSprite.height)
-        val dx = (size.width - cell * BlenSprite.columns) / 2f
-        val dy = (size.height - cell * BlenSprite.height) / 2f
-        for (r in 0 until BlenSprite.height) for (c in 0 until BlenSprite.columns) {
-            val color = when {
-                BlenSprite.isWhite(c, r) -> Color.White
-                (c to r) in BlenSprite.fillCells -> Color.White.copy(alpha = 0.18f)
-                else -> null
-            } ?: continue
-            drawRect(color, Offset(dx + c * cell, dy + r * cell), Size(cell + 0.5f, cell + 0.5f))
+        val cell = minOf(size.width / BlenArt.COLUMNS, size.height / BlenArt.ROWS)
+        val dx = (size.width - cell * BlenArt.COLUMNS) / 2f
+        val dy = (size.height - cell * BlenArt.ROWS) / 2f
+        BlenArt.rows(BlenForm.CUBE).forEachIndexed { r, line ->
+            line.forEachIndexed { c, ch ->
+                val argb = BlenArt.color(ch) ?: return@forEachIndexed
+                drawRect(Color(argb), Offset(dx + c * cell, dy + r * cell), Size(cell + 0.5f, cell + 0.5f))
+            }
         }
     }
 }
