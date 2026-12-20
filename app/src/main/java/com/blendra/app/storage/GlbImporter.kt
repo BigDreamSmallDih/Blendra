@@ -158,9 +158,10 @@ object GlbImporter {
         if (tris.isEmpty()) throw GlbException("the GLB has no triangle meshes")
 
         val raw = MeshSpec(positions.toFloatArray(), tris.toIntArray(), false, true)
-        val limited = fit(raw)
-        val placed = normalise(limited)
-        return ImportResult(placed, raw.vertexCount, raw.triangleCount, limited !== raw, color)
+        // Scale first, so the weld tolerance and the clustering grid do not depend on the file's units.
+        val scaled = normalise(raw)
+        val placed = fit(scaled)
+        return ImportResult(placed, raw.vertexCount, raw.triangleCount, placed !== scaled, color)
     }
 
     /** Keeps [m] as is when it fits the mesh limits, otherwise welds and clusters it until it does. */

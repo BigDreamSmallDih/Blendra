@@ -82,4 +82,11 @@ class GlbImporterTest {
         broken[4] = 1 // version 1
         fails(broken)
     }
+
+    @Test fun tinyUnitsKeepTheirShape() {
+        val tiny = Transform(Vec3.ZERO, Vec3.ZERO, Vec3(0.001f, 0.001f, 0.001f))
+        val r = GlbImporter.parse(export(ObjectKind.SPHERE, tiny))
+        assertTrue(r.spec.vertexCount > 100)
+        assertEquals(GlbImporter.TARGET_SIZE, extent(r.spec, 1), 1e-2f)
+    }
 }

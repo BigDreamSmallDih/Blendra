@@ -177,7 +177,7 @@ fun EditorScreen(
                 val r = withContext(kotlinx.coroutines.Dispatchers.Default) { com.blendra.app.storage.GlbImporter.parse(bytes) }
                 if (scene.objects.size >= com.blendra.app.mcp.CommandLimits.MAX_OBJECTS) { toast(context, str.glbImportFailed); return@launch }
                 s.importMesh(r)
-                toast(context, if (r.reduced) str.glbImportedReduced else str.glbImported)
+                toast(context, (if (r.reduced) str.glbImportedReduced else str.glbImported) + " (${r.sourceVertices}v/${r.sourceTriangles}t → ${r.spec.vertexCount}v/${r.spec.triangleCount}t)")
             } catch (e: com.blendra.app.storage.GlbImporter.GlbException) {
                 toast(context, "${str.glbImportFailed}: ${e.message}")
             }
