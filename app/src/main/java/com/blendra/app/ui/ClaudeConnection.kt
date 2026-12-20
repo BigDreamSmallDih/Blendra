@@ -48,9 +48,13 @@ fun ClaudeConnectionDialog(
     var url by remember { mutableStateOf(initialUrl) }
     var token by remember { mutableStateOf(initialToken) }
     val t = LocalStrings.current
-    val urlError = if (url.isBlank()) null else RelaySettings.validateUrl(url)
+    // After a Google sign-in the app already holds the address and the account's token, so nothing needs typing.
+    val signedIn = signedInEmail.isNotBlank()
+    val useUrl = if (signedIn) initialUrl else url
+    val useToken = if (signedIn) initialToken else token
+    val urlError = if (useUrl.isBlank()) null else RelaySettings.validateUrl(useUrl)
     val active = status != RelayClient.Status.Off
-    val canConnect = url.isNotBlank() && urlError == null && token.trim().length >= 24
+    val canConnect = useUrl.isNotBlank() && urlError == null && useToken.trim().length >= 24
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -70,6 +74,7 @@ fun ClaudeConnectionDialog(
                     Spacer(Modifier.height(6.dp))
                     Text(t.orManual, fontSize = 11.sp, color = BlenderColors.TextDim)
                 }
+                if (!signedIn) {
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
                     value = url,
@@ -89,6 +94,7 @@ fun ClaudeConnectionDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     enabled = !active,
                 )
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     t.mcpInfo,
@@ -98,7 +104,7 @@ fun ClaudeConnectionDialog(
         },
         confirmButton = {
             if (active) TextButton(onClick = onDisconnect) { Text(t.disconnect) }
-            else TextButton(onClick = { onConnect(url.trim(), token.trim()) }, enabled = canConnect) { Text(t.connect) }
+            else TextButton(onClick = { onConnect(useUrl.trim(), useToken.trim()) }, enabled = canConnect) { Text(t.connect) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t.close) } },
     )
