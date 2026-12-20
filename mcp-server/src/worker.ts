@@ -51,6 +51,13 @@ const mcpApiHandler = {
         if (!out.ok) {
           // Name the account, so a mismatch between the app's Google account and the connector's is obvious.
           const notConnected = (out.error ?? "").startsWith("The Blendra app is not connected");
+          if (notConnected && !login) {
+            throw new DeviceError(
+              "The Blendra app is not connected to the shared owner relay. This connector was signed in with GitHub or an older login, " +
+                "so it only reaches an app that is connected with the owner device token. To use a Google account instead, remove this connector, " +
+                "add it again and choose Continue with Google, then sign in with the same account in the Blendra app.",
+            );
+          }
           if (notConnected && login) {
             throw new DeviceError(
               `The Blendra app is not connected for ${login}. In Blendra tap MCP, sign in with Google using exactly this account and press Connect. ` +
