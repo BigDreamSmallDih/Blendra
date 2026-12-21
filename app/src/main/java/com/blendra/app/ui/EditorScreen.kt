@@ -93,6 +93,8 @@ fun EditorScreen(
     var pendingOpen by remember { mutableStateOf<Uri?>(null) }
     var autosave by remember { mutableStateOf<Autosave?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var editState by remember { mutableStateOf(com.blendra.app.viewport.EditState()) }
+    val editText = editTextFor(str)
     var showTutorial by remember { mutableStateOf(false) }
     var showContributors by remember { mutableStateOf(false) }
     val targets = remember { TourTargets() }
@@ -237,6 +239,15 @@ fun EditorScreen(
             onAdd = { session?.addObject(it) },
             onDuplicate = { session?.duplicateSelected() },
             onDelete = { confirmDelete = true },
+            editLabel = if (editState.active) editText.exitEditMode else editText.editMode,
+            convertLabel = editText.convertToMesh,
+            onEditMode = {
+                val s = session
+                if (s != null) {
+                    if (editState.active) s.edit.exit() else s.edit.enter()?.let { toast(context, it) }
+                }
+            },
+            onConvert = { session?.convertSelectedToMesh()?.let { toast(context, it) } },
             onSelectNone = { session?.select(null) },
             onResetView = { session?.resetView() },
             onFrameSelected = { session?.frameSelected() },
@@ -267,6 +278,7 @@ fun EditorScreen(
                             autosave = null
                         }
                         s?.setOnViewChanged { view = it }
+                        s?.setOnEditChanged({ editState = it }, { msg -> toast(context, msg) })
                         s?.setOnRemoteActivity { blenEvents.trySend(it) }
                     },
                 )
@@ -275,6 +287,18 @@ fun EditorScreen(
                 }
                 ViewportInfo(selectedName = selected?.name, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
                 GizmoOverlay(view?.gizmo)
+                EditOverlayCanvas(view?.edit)
+                if (editState.active) {
+                    val ed = session?.edit
+                    EditBar(
+                        state = editState, t = editText,
+                        onMode = { ed?.setMode(it) }, onGrab = { ed?.toggleGrab() },
+                        onExtrude = { ed?.extrude() }, onInset = { ed?.inset() },
+                        onDelete = { ed?.delete() }, onMerge = { ed?.merge() },
+                        onAll = { ed?.selectAll() }, onNone = { ed?.selectNone() }, onExit = { ed?.exit() },
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                    )
+                }
                 view?.let { info ->
                     NavigationGizmo(
                         basis = info.basis,

@@ -19,4 +19,4 @@ data class SceneSnapshot(
 data class GizmoFrame(val tool: EditorTool, val layout: GizmoLayout, val activeAxis: Int)
 
 /** Per-frame view state for overlays: camera axes (navigation gizmo) and the transform gizmo. */
-data class ViewInfo(val basis: CameraBasis, val gizmo: GizmoFrame?)
+data class ViewInfo(val basis: CameraBasis, val gizmo: GizmoFrame?, val edit: EditOverlay? = null)

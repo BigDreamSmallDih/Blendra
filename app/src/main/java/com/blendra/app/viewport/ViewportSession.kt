@@ -92,6 +92,25 @@ class ViewportSession(binaries: MaterialBinaries) {
         override fun select(id: Int?) = sceneManager.select(id)
     }
 
+    private var editStateCallback: ((EditState) -> Unit)? = null
+    private var editMessageCallback: ((String) -> Unit)? = null
+
+    /** Edit Mode (DraMesh 1.3). */
+    val edit = EditModeController(
+        scene = sceneManager,
+        projection = ::projection,
+        basis = { cameraController.state.basis() },
+        record = ::record,
+        onChanged = { editStateCallback?.invoke(it) },
+        message = { editMessageCallback?.invoke(it) },
+        density = { density },
+    )
+
+    fun setOnEditChanged(callback: ((EditState) -> Unit)?, messages: ((String) -> Unit)?) {
+        editStateCallback = callback
+        editMessageCallback = messages
+    }
+
     private var sceneCallback: ((SceneSnapshot) -> Unit)? = null
     private var activityCallback: ((RemoteActivity) -> Unit)? = null
 
@@ -115,10 +134,10 @@ class ViewportSession(binaries: MaterialBinaries) {
         override fun onZoom(scaleFactor: Float) = cameraController.zoomBy(scaleFactor)
         override fun onPan(dxPx: Float, dyPx: Float) =
             cameraController.panBy(dxPx, dyPx, renderEngine.viewportHeight.toFloat())
-        override fun onTap(xPx: Float, yPx: Float) = picker.pickAt(xPx.toInt(), yPx.toInt())
-        override fun onGizmoDown(xPx: Float, yPx: Float) = gizmo.onDown(xPx, yPx)
-        override fun onGizmoDrag(dxPx: Float, dyPx: Float) = gizmo.onDrag(dxPx, dyPx)
-        override fun onGizmoUp() = gizmo.onUp()
+        override fun onTap(xPx: Float, yPx: Float) { if (edit.active) edit.tap(xPx, yPx) else picker.pickAt(xPx.toInt(), yPx.toInt()) }
+        override fun onGizmoDown(xPx: Float, yPx: Float) = if (edit.active) edit.grabDown() else gizmo.onDown(xPx, yPx)
+        override fun onGizmoDrag(dxPx: Float, dyPx: Float) { if (edit.active) edit.grabDrag(dxPx, dyPx) else gizmo.onDrag(dxPx, dyPx) }
+        override fun onGizmoUp() { if (edit.active) edit.grabUp() else gizmo.onUp() }
     }
 
     init {
@@ -179,7 +198,8 @@ class ViewportSession(binaries: MaterialBinaries) {
         val callback = onViewChanged ?: return
         val info = ViewInfo(
             basis = cameraController.state.basis(),
-            gizmo = gizmo.layout()?.let { GizmoFrame(gizmo.tool, it, gizmo.activeAxis) },
+            gizmo = if (edit.active) null else gizmo.layout()?.let { GizmoFrame(gizmo.tool, it, gizmo.activeAxis) },
+            edit = edit.overlay(),
         )
         if (info != lastViewInfo) {
             lastViewInfo = info
@@ -333,9 +353,9 @@ class ViewportSession(binaries: MaterialBinaries) {
         }, main)
     }
 
-    fun undo(): Boolean = history.undo(editOps).also { pushSnapshot() }
+    fun undo(): Boolean = history.undo(editOps).also { pushSnapshot(); edit.refresh() }
 
-    fun redo(): Boolean = history.redo(editOps).also { pushSnapshot() }
+    fun redo(): Boolean = history.redo(editOps).also { pushSnapshot(); edit.refresh() }
 
     /**
      * What remote (MCP) commands may do. Every change goes through the same history as the user's
@@ -459,6 +479,17 @@ class ViewportSession(binaries: MaterialBinaries) {
         history.clear()
         pushSnapshot()
         return specs.size
+    }
+
+    /** Replaces the selected primitive with an editable mesh copy (the original is hidden). Returns an error message or null. */
+    fun convertSelectedToMesh(): String? {
+        val obj = sceneManager.selectedId?.let { sceneManager[it] } ?: return "select an object first"
+        if (obj.mesh != null) return "it is already a mesh"
+        val spec = com.blendra.app.mcp.MeshOps.worldMesh(obj)
+        val placed = CustomMesh.place(spec.positions, spec.triangles, spec.smooth, spec.doubleSided)
+        remoteControl.createMesh(null, placed.mesh, placed.transform, obj.material)
+        setVisible(obj.id, false)
+        return null
     }
 
     /** Adds an imported GLB as one custom mesh (undoable) and selects it. */

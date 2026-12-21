@@ -48,6 +48,10 @@ fun Header(
     onAdd: (ObjectKind) -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    editLabel: String,
+    convertLabel: String,
+    onEditMode: () -> Unit,
+    onConvert: () -> Unit,
     onSelectNone: () -> Unit,
     onResetView: () -> Unit,
     onFrameSelected: () -> Unit,
@@ -103,6 +107,8 @@ fun Header(
         MenuButton(s.objectMenu) { close ->
             Item(s.duplicate, enabled = hasSelection) { onDuplicate(); close() }
             Item(s.delete, enabled = hasSelection) { onDelete(); close() }
+            Item(editLabel, enabled = hasSelection) { onEditMode(); close() }
+            Item(convertLabel, enabled = hasSelection) { onConvert(); close() }
         }
         Box(Modifier.fillMaxHeight().tourTarget(targets, "mcp").clickable(onClick = onClaude).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
             Text(
