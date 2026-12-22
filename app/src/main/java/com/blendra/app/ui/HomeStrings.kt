@@ -25,7 +25,7 @@ val EnglishHome = HomeText(
     chooseTheme = "Choose your theme", chooseThemeHint = "You can change it later in Settings.", theme = "Theme",
     continueButton = "Continue", next = "Next", back = "Back", done = "Done", skip = "Skip", stepOf = "of",
     roleOwner = "Creator and owner", roleProgrammer = "Programmer, regular updates", madeBy = "Made with Blen",
-    goHome = "Home", help = "Help", engineLabel = "DraMesh 1.2 · Aero",
+    goHome = "Home", help = "Help", engineLabel = "DraMesh 1.4 · Aero",
 )
 
 val IndonesianHome = HomeText(
@@ -39,7 +39,7 @@ val IndonesianHome = HomeText(
     chooseTheme = "Pilih tema kamu", chooseThemeHint = "Bisa diganti nanti di Pengaturan.", theme = "Tema",
     continueButton = "Lanjut", next = "Berikut", back = "Kembali", done = "Selesai", skip = "Lewati", stepOf = "dari",
     roleOwner = "Pembuat dan pemilik", roleProgrammer = "Programmer, pembaruan rutin", madeBy = "Dibuat bersama Blen",
-    goHome = "Beranda", help = "Bantuan", engineLabel = "DraMesh 1.2 · Aero",
+    goHome = "Beranda", help = "Bantuan", engineLabel = "DraMesh 1.4 · Aero",
 )
 
 fun homeTextFor(s: Strings): HomeText = if (s === IndonesianStrings) IndonesianHome else EnglishHome
