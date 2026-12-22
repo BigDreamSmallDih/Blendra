@@ -2,7 +2,7 @@ package com.blendra.app.viewport
 
 import com.blendra.app.scene.ObjectKind
 
-enum class RemoteVerb { CREATE, MOVE, PAINT, DELETE, OTHER }
+enum class RemoteVerb { CREATE, MOVE, PAINT, DELETE, EDIT, OTHER }
 
 /**
  * Something an AI client just did through MCP, for the mascot to react to.

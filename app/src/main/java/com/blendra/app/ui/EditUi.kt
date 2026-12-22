@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,15 +32,18 @@ class EditText(
     val vertex: String, val edge: String, val face: String, val grab: String,
     val extrude: String, val inset: String, val delete: String, val merge: String, val all: String, val none: String,
     val selected: String,
+    val subdivide: String, val flip: String, val scaleUp: String, val scaleDown: String, val invert: String,
 )
 
 private val EnglishEdit = EditText(
     "Edit Mode", "Exit Edit Mode", "Convert to Mesh", "Vertex", "Edge", "Face", "Grab",
     "Extrude", "Inset", "Delete", "Merge", "All", "None", "selected",
+    "Subdivide", "Flip", "Scale +", "Scale −", "Invert",
 )
 private val IndonesianEdit = EditText(
     "Mode Edit", "Keluar Mode Edit", "Ubah ke Mesh", "Vertex", "Edge", "Face", "Geser",
     "Extrude", "Inset", "Hapus", "Gabung", "Semua", "Tidak", "terpilih",
+    "Bagi", "Balik", "Besar +", "Kecil −", "Balik pilihan",
 )
 
 fun editTextFor(s: Strings): EditText = if (s === IndonesianStrings) IndonesianEdit else EnglishEdit
@@ -111,10 +115,15 @@ fun EditBar(
     onAll: () -> Unit,
     onNone: () -> Unit,
     onExit: () -> Unit,
+    onSubdivide: () -> Unit,
+    onFlip: () -> Unit,
+    onScaleUp: () -> Unit,
+    onScaleDown: () -> Unit,
+    onInvert: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(BlenderColors.Panel).padding(6.dp),
+        modifier.clip(RoundedCornerShape(16.dp)).background(BlenderColors.Panel).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -124,10 +133,15 @@ fun EditBar(
         Chip(t.grab, state.grab) { onGrab() }
         Chip(t.extrude, false, state.faces > 0) { onExtrude() }
         Chip(t.inset, false, state.faces > 0) { onInset() }
+        Chip(t.subdivide, false, state.faces > 0) { onSubdivide() }
+        Chip(t.flip, false, state.faces > 0) { onFlip() }
+        Chip(t.scaleUp, false, state.vertices > 0) { onScaleUp() }
+        Chip(t.scaleDown, false, state.vertices > 0) { onScaleDown() }
         Chip(t.merge, false, state.vertices > 1) { onMerge() }
         Chip(t.delete, false, state.vertices > 0 || state.faces > 0) { onDelete() }
         Chip(t.all, false) { onAll() }
         Chip(t.none, false) { onNone() }
+        Chip(t.invert, false) { onInvert() }
         Text("${state.vertices}v ${state.faces}f ${t.selected}", color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 4.dp))
         Chip(t.exitEditMode, false) { onExit() }
     }
@@ -146,3 +160,28 @@ private fun Chip(label: String, on: Boolean, enabled: Boolean = true, onClick: (
             .padding(horizontal = 9.dp, vertical = 7.dp),
     )
 }
+
+class BlenText(val editing: String, val tips: List<String>)
+
+private val EnglishBlen = BlenText(
+    "Blen is editing the mesh",
+    listOf(
+        "Tap a point, edge or face to select it. Tap again to deselect.",
+        "Turn on Grab, then drag to move what you selected.",
+        "Extrude pulls a face out. Inset makes a smaller face inside it.",
+        "Subdivide cuts faces into smaller ones, so you can shape more detail.",
+        "Made a mistake? Undo is always at the top right.",
+    ),
+)
+private val IndonesianBlen = BlenText(
+    "Blen sedang mengedit mesh",
+    listOf(
+        "Ketuk titik, sisi, atau muka untuk memilih. Ketuk lagi untuk batal.",
+        "Nyalakan Geser, lalu seret untuk memindahkan yang kamu pilih.",
+        "Extrude menarik muka keluar. Inset membuat muka lebih kecil di dalamnya.",
+        "Bagi memotong muka jadi lebih kecil, supaya detailnya bisa dibentuk.",
+        "Salah? Undo selalu ada di kanan atas.",
+    ),
+)
+
+fun blenTextFor(s: Strings): BlenText = if (s === IndonesianStrings) IndonesianBlen else EnglishBlen

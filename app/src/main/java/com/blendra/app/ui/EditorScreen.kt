@@ -282,8 +282,16 @@ fun EditorScreen(
                         s?.setOnRemoteActivity { blenEvents.trySend(it) }
                     },
                 )
-                if (showBlen && claudeStatus == RelayClient.Status.Connected) {
-                    BlenOverlay(blenEvents, Modifier.fillMaxSize())
+                if (showBlen && (claudeStatus == RelayClient.Status.Connected || editState.active)) {
+                    val tips = blenTextFor(str).tips
+                    var tipIndex by remember { mutableStateOf(0) }
+                    androidx.compose.runtime.LaunchedEffect(editState.active) {
+                        while (editState.active) {
+                            kotlinx.coroutines.delay(9_000)
+                            tipIndex = (tipIndex + 1) % tips.size
+                        }
+                    }
+                    BlenOverlay(blenEvents, Modifier.fillMaxSize(), hint = if (editState.active) tips[tipIndex] else null)
                 }
                 ViewportInfo(selectedName = selected?.name, modifier = Modifier.align(Alignment.TopStart).padding(10.dp))
                 GizmoOverlay(view?.gizmo)
@@ -296,6 +304,8 @@ fun EditorScreen(
                         onExtrude = { ed?.extrude() }, onInset = { ed?.inset() },
                         onDelete = { ed?.delete() }, onMerge = { ed?.merge() },
                         onAll = { ed?.selectAll() }, onNone = { ed?.selectNone() }, onExit = { ed?.exit() },
+                        onSubdivide = { ed?.subdivide() }, onFlip = { ed?.flip() },
+                        onScaleUp = { ed?.scale(1.2f) }, onScaleDown = { ed?.scale(1f / 1.2f) }, onInvert = { ed?.invert() },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
                     )
                 }

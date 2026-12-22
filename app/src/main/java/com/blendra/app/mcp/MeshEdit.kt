@@ -171,4 +171,75 @@ object MeshEdit {
         if (keep.isEmpty()) throw MeshOpException("that would delete the whole mesh")
         return compact(pos, keep, m)
     }
+
+    /** Flips the winding of the faces (their normals point the other way). */
+    fun flipFaces(m: MeshSpec, faces: Set<Int>): MeshSpec {
+        checkFaces(m, faces)
+        val t = m.triangles.copyOf()
+        for (f in faces) { val b = t[f * 3 + 1]; t[f * 3 + 1] = t[f * 3 + 2]; t[f * 3 + 2] = b }
+        return MeshSpec(m.positions.copyOf(), t, m.smooth, m.doubleSided)
+    }
+
+    /** Scales the selected vertices about their centre by [factor] (0.05..20). */
+    fun scaleVertices(m: MeshSpec, verts: Set<Int>, factor: Float): MeshSpec {
+        checkVerts(m, verts)
+        if (!(factor >= 0.05f && factor <= 20f)) throw MeshOpException("factor must be between 0.05 and 20")
+        val c = FloatArray(3) { a -> verts.sumOf { m.positions[it * 3 + a].toDouble() }.toFloat() / verts.size }
+        val pos = m.positions.copyOf()
+        for (v in verts) for (a in 0..2) pos[v * 3 + a] = c[a] + (pos[v * 3 + a] - c[a]) * factor
+        return MeshSpec(pos, m.triangles.copyOf(), m.smooth, m.doubleSided)
+    }
+
+    /**
+     * Cuts every edge of the selected faces in half. Selected faces become four triangles; neighbours that share a
+     * cut edge are split too (two or three triangles), so the mesh stays closed with no cracks.
+     * Returns the sub-faces of the selected faces as the new selection.
+     */
+    fun subdivideFaces(m: MeshSpec, faces: Set<Int>): Result {
+        checkFaces(m, faces)
+        val pos = ArrayList<Float>(m.positions.size + 9 * faces.size)
+        m.positions.forEach { pos += it }
+        val mid = HashMap<Long, Int>()
+        fun key(a: Int, b: Int) = minOf(a, b).toLong() * 0x100000000L + maxOf(a, b)
+        fun midpoint(a: Int, b: Int): Int = mid.getOrPut(key(a, b)) {
+            for (k in 0..2) pos += (m.positions[a * 3 + k] + m.positions[b * 3 + k]) / 2f
+            pos.size / 3 - 1
+        }
+        for (f in faces) for (k in 0..2) midpoint(m.triangles[f * 3 + k], m.triangles[f * 3 + (k + 1) % 3])
+        val tris = ArrayList<Int>()
+        val selected = HashSet<Int>()
+        fun add(a: Int, b: Int, c: Int, sel: Boolean) {
+            if (sel) selected += tris.size / 3
+            tris += a; tris += b; tris += c
+        }
+        for (f in 0 until m.triangleCount) {
+            val v = IntArray(3) { m.triangles[f * 3 + it] }
+            val cut = IntArray(3) { k -> mid[key(v[k], v[(k + 1) % 3])] ?: -1 }
+            val sel = f in faces
+            when (cut.count { it >= 0 }) {
+                0 -> add(v[0], v[1], v[2], false)
+                3 -> {
+                    add(v[0], cut[0], cut[2], sel); add(cut[0], v[1], cut[1], sel)
+                    add(cut[2], cut[1], v[2], sel); add(cut[0], cut[1], cut[2], sel)
+                }
+                1 -> {
+                    val i = cut.indexOfFirst { it >= 0 }
+                    val a = v[i]; val b = v[(i + 1) % 3]; val c = v[(i + 2) % 3]; val mm = cut[i]
+                    add(a, mm, c, false); add(mm, b, c, false)
+                }
+                else -> {
+                    val u = cut.indexOfFirst { it < 0 }
+                    val st = (u + 1) % 3
+                    val a = v[st]; val b = v[(st + 1) % 3]; val c = v[(st + 2) % 3]
+                    val m0 = cut[st]; val m1 = cut[(st + 1) % 3]
+                    add(m0, b, m1, false); add(a, m0, m1, false); add(a, m1, c, false)
+                }
+            }
+        }
+        val spec = MeshSpec(pos.toFloatArray(), tris.toIntArray(), m.smooth, m.doubleSided)
+        if (spec.triangleCount > com.blendra.app.scene.CustomMesh.MAX_TRIANGLES || spec.vertexCount > com.blendra.app.scene.CustomMesh.MAX_VERTICES) {
+            throw MeshOpException("the result is too big (${spec.vertexCount} vertices, ${spec.triangleCount} triangles)")
+        }
+        return Result(spec, selected)
+    }
 }

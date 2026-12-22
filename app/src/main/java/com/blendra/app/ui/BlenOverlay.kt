@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,8 +61,9 @@ private val Ink = Color(0xFFFFFFFF)
  * object it touched, turns into the shape being made (cube, sphere, cylinder, cone) and goes home when the work stops.
  */
 @Composable
-fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) {
+fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier, hint: String? = null) {
     val s = LocalStrings.current
+    val blenText = blenTextFor(s)
     val dens = LocalDensity.current
     BoxWithConstraints(modifier) {
         val w = constraints.maxWidth.toFloat()
@@ -78,6 +80,12 @@ fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
         var working by remember { mutableStateOf(false) }
         var facing by remember { mutableStateOf(1f) }
         var stamp by remember { mutableIntStateOf(0) }
+        var blink by remember { mutableStateOf(false) }
+
+        // Blink now and then.
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            while (true) { delay(3_200); blink = true; delay(130); blink = false }
+        }
 
         // Stay in the corner while idle, also after the size changes.
         androidx.compose.runtime.LaunchedEffect(w, h) { if (!working) pos.snapTo(home) }
@@ -101,6 +109,7 @@ fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                     RemoteVerb.MOVE -> s.blenMoving
                     RemoteVerb.PAINT -> s.blenPainting
                     RemoteVerb.DELETE -> s.blenDeleting
+                    RemoteVerb.EDIT -> blenText.editing
                     RemoteVerb.OTHER -> s.blenWorking
                 }
                 val shape = when (ev.kind) {
@@ -147,14 +156,15 @@ fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
             Modifier.offset { IntOffset(pos.value.x.roundToInt(), pos.value.y.roundToInt()) },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            label?.let {
+            (label ?: hint)?.let {
                 Text(
                     it,
                     color = Color.White,
                     fontSize = 10.sp,
-                    maxLines = 1,
+                    maxLines = 3,
                     modifier = Modifier
                         .padding(bottom = 3.dp)
+                        .widthIn(max = 220.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(Color(0xCC17171A))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -171,19 +181,19 @@ fun BlenOverlay(events: Channel<RemoteActivity>, modifier: Modifier = Modifier) 
                         translationY = if (working && !moving) -3f * dens.density * (wave * 0.5f + 0.5f) else 0f
                     },
             ) {
-                drawBlen(form, CELL.toPx(), wiggle = if (working) phase else 0f)
+                drawBlen(form, CELL.toPx(), wiggle = if (working) phase else 0f, blink = blink)
                 if (working && !moving) drawSparkles(phase)
             }
         }
     }
 }
 
-private fun DrawScope.drawBlen(form: BlenForm, cell: Float, wiggle: Float) {
+private fun DrawScope.drawBlen(form: BlenForm, cell: Float, wiggle: Float, blink: Boolean = false) {
     // While working the legs shuffle one cell sideways in turns.
     val shift = if (wiggle > 0.5f) cell else 0f
     BlenArt.rows(form).forEachIndexed { r, line ->
         line.forEachIndexed { c, ch ->
-            val argb = BlenArt.color(ch) ?: return@forEachIndexed
+            val argb = BlenArt.color(if (blink && ch == 'E') 'B' else ch) ?: return@forEachIndexed
             val isLeg = ch == 'D' || ch == 'L'
             val dx = if (isLeg && (c / 5) % 2 == 0) shift else 0f
             drawRect(Color(argb), Offset(c * cell + dx, r * cell), Size(cell + 0.5f, cell + 0.5f))

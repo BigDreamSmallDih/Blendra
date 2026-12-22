@@ -46,6 +46,7 @@ class EditModeController(
     private val onChanged: (EditState) -> Unit,
     private val message: (String) -> Unit,
     private val density: () -> Float,
+    private val onAction: () -> Unit = {},
 ) {
     var active = false
         private set
@@ -253,6 +254,7 @@ class EditModeController(
         scene.replaceMesh(objectId, placed.mesh, placed.transform)
         record(MeshChange(objectId, before, beforeT, placed.mesh, placed.transform))
         spec = newSpec
+        onAction()
         edges = EditPicker.uniqueEdges(newSpec.triangles)
         selVerts = LinkedHashSet(); selFaces = LinkedHashSet()
         if (faces != null) {
@@ -285,4 +287,25 @@ class EditModeController(
         commit(if (mode == EditSelectMode.FACE) MeshEdit.deleteFaces(s, selFaces) else MeshEdit.deleteVertices(s, selVerts))
     }
     fun merge() = op { s -> commit(MeshEdit.mergeVertices(s, selVerts)) }
+    fun subdivide() = op { s -> val r = MeshEdit.subdivideFaces(s, selFaces); commit(r.spec, r.selectedFaces) }
+    fun flip() = op { s -> commit(MeshEdit.flipFaces(s, selFaces)) }
+
+    /** Scales the selection about its centre; the selection stays (indices do not change). */
+    fun scale(factor: Float) = op { s ->
+        val verts = LinkedHashSet(selVerts); val faces = LinkedHashSet(selFaces)
+        commit(MeshEdit.scaleVertices(s, verts, factor))
+        selVerts = verts; selFaces = faces
+        publish()
+    }
+
+    fun invert() {
+        val s = spec ?: return
+        selVerts = LinkedHashSet((0 until s.vertexCount).filter { it !in selVerts })
+        selFaces = LinkedHashSet(MeshEdit.facesOfVertices(s, selVerts))
+        if (mode == EditSelectMode.FACE) {
+            selFaces = LinkedHashSet((0 until s.triangleCount).filter { it !in selFaces })
+            selVerts = LinkedHashSet(MeshEdit.verticesOfFaces(s, selFaces))
+        }
+        publish()
+    }
 }

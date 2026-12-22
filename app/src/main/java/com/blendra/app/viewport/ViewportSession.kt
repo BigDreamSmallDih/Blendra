@@ -104,6 +104,7 @@ class ViewportSession(binaries: MaterialBinaries) {
         onChanged = { editStateCallback?.invoke(it) },
         message = { editMessageCallback?.invoke(it) },
         density = { density },
+        onAction = { activityCallback?.invoke(RemoteActivity(RemoteVerb.EDIT, null, null, null, null)) },
     )
 
     fun setOnEditChanged(callback: ((EditState) -> Unit)?, messages: ((String) -> Unit)?) {

@@ -107,4 +107,38 @@ class MeshEditTest {
         fails { MeshEdit.deleteFaces(cube(), (0 until 12).toSet()) }
         fails { MeshEdit.translate(cube(), setOf(50), 1f, 0f, 0f) }
     }
+
+    @Test fun subdivideAllFacesQuadruplesTrianglesAndKeepsTheShape() {
+        val r = MeshEdit.subdivideFaces(cube(), (0 until 12).toSet())
+        assertClosedManifold(r.spec)
+        assertEquals(48, r.spec.triangleCount)
+        assertEquals(1.0, volume(r.spec), 1e-6)
+        assertEquals(48, r.selectedFaces.size)
+    }
+
+    @Test fun subdivideOneFaceSplitsNeighboursWithoutCracks() {
+        val r = MeshEdit.subdivideFaces(cube(), setOf(6))
+        assertClosedManifold(r.spec)
+        assertEquals(1.0, volume(r.spec), 1e-6)
+        assertEquals(4, r.selectedFaces.size)
+        assertTrue(r.spec.triangleCount > 12 + 3)
+    }
+
+    @Test fun subdivideTwoNeighbouringFacesStaysClosed() {
+        val r = MeshEdit.subdivideFaces(cube(), setOf(6, 0))
+        assertClosedManifold(r.spec)
+        assertEquals(1.0, volume(r.spec), 1e-6)
+    }
+
+    @Test fun flippingEveryFaceNegatesTheVolume() {
+        val r = MeshEdit.flipFaces(cube(), (0 until 12).toSet())
+        assertEquals(-1.0, volume(r), 1e-6)
+    }
+
+    @Test fun scalingAboutTheCentre() {
+        val r = MeshEdit.scaleVertices(cube(), (0 until 8).toSet(), 2f)
+        assertEquals(8.0, volume(r), 1e-5)
+        assertClosedManifold(r)
+        try { MeshEdit.scaleVertices(cube(), setOf(0), 100f); fail() } catch (_: MeshOpException) {}
+    }
 }
