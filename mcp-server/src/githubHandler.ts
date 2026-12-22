@@ -1,5 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+import { escapeHtml, page } from "./page.js";
 
 export const STATE_TTL = 600;
 export const stateCookieName = cookieName;
@@ -36,6 +37,11 @@ function clearCookie(isHttps: boolean): string {
   return `${cookieName(isHttps)}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`;
 }
 
+function failed(status: number, message: string, headers: HeadersInit = {}): Response {
+  console.warn(`github sign-in failed (${status}): ${message}`);
+  return page(status, "Sign-in failed", `<p>${escapeHtml(message)}</p>`, headers);
+}
+
 export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promise<Response> {
   const url = new URL(request.url);
   const isHttps = url.protocol === "https:";
@@ -44,7 +50,7 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
     // The chooser page (login.ts) already stored the request and set the state cookie.
     const state = url.searchParams.get("state") ?? "";
     if (!state || state !== readCookie(request, cookieName(isHttps)) || !(await env.OAUTH_KV.get(`gh_state:${state}`))) {
-      return new Response("Invalid or expired sign-in. Start again from the connector.", { status: 400 });
+      return failed(400, "Sign-in expired. Start again from the connector.");
     }
 
     const ghAuth = new URL("https://github.com/login/oauth/authorize");
@@ -65,19 +71,13 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
     const expectedState = readCookie(request, cookieName(isHttps));
 
     if (!code || !state || !expectedState || state !== expectedState) {
-      return new Response("Invalid or expired OAuth state", {
-        status: 400,
-        headers: { "Set-Cookie": clearCookie(isHttps) },
-      });
+      return failed(400, "Sign-in expired. Start again from the connector.", { "Set-Cookie": clearCookie(isHttps) });
     }
 
     const stored = await env.OAUTH_KV.get(`gh_state:${state}`);
     await env.OAUTH_KV.delete(`gh_state:${state}`);
     if (!stored) {
-      return new Response("OAuth session not found or already used", {
-        status: 400,
-        headers: { "Set-Cookie": clearCookie(isHttps) },
-      });
+      return failed(400, "This sign-in was already used. Start again from the connector.", { "Set-Cookie": clearCookie(isHttps) });
     }
 
     const oauthRequest = JSON.parse(stored) as AuthRequest;
@@ -100,10 +100,7 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
     };
 
     if (!tokenResp.ok || !tokenData.access_token) {
-      return new Response(tokenData.error_description ?? tokenData.error ?? "GitHub token exchange failed", {
-        status: 400,
-        headers: { "Set-Cookie": clearCookie(isHttps) },
-      });
+      return failed(400, tokenData.error_description ?? tokenData.error ?? "GitHub token exchange failed", { "Set-Cookie": clearCookie(isHttps) });
     }
 
     const userResp = await fetch("https://api.github.com/user", {
@@ -115,10 +112,7 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
     });
 
     if (!userResp.ok) {
-      return new Response("Failed to fetch GitHub user", {
-        status: 502,
-        headers: { "Set-Cookie": clearCookie(isHttps) },
-      });
+      return failed(502, "Could not read your GitHub profile.", { "Set-Cookie": clearCookie(isHttps) });
     }
 
     const ghUser = (await userResp.json()) as { id: number; login: string; name: string | null };
@@ -129,10 +123,7 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
       .filter(Boolean);
 
     if (allowed.length > 0 && !allowed.includes(ghUser.login.toLowerCase())) {
-      return new Response(`Access denied for GitHub user "${ghUser.login}"`, {
-        status: 403,
-        headers: { "Set-Cookie": clearCookie(isHttps) },
-      });
+      return failed(403, `Access denied for GitHub user "${ghUser.login}". Only the repository owner can use this.`, { "Set-Cookie": clearCookie(isHttps) });
     }
 
     const scope = oauthRequest.scope.length > 0 ? oauthRequest.scope : ["mcp:read", "mcp:write"];

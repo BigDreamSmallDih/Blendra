@@ -19,3 +19,6 @@ id = "6d7a0a87c7e54e1ab92d286fc543e30d"
 ALLOWED_GITHUB_USERNAMES = "BigDreamSmallDih"
 GITHUB_CLIENT_ID = "Ov23liG54XVBixMFaXTC"
 GOOGLE_CLIENT_ID = "732332977845-l60e2t91soc9d67dvodsd2rhn7ibvoe8.apps.googleusercontent.com"
+
+[observability]
+enabled = true
