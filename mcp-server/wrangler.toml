@@ -22,3 +22,8 @@ GOOGLE_CLIENT_ID = "732332977845-l60e2t91soc9d67dvodsd2rhn7ibvoe8.apps.googleuse
 
 [observability]
 enabled = true
+
+# Empty block that opts this Worker into `wrangler preview`, which Cloudflare
+# Workers Builds runs for non-production branches. Assets, compatibility,
+# migrations and placement stay at the top level.
+[previews]
