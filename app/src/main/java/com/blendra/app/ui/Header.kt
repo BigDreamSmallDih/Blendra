@@ -22,6 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -110,7 +115,7 @@ fun Header(
             Item(editLabel, enabled = hasSelection) { onEditMode(); close() }
             Item(convertLabel, enabled = hasSelection) { onConvert(); close() }
         }
-        Box(Modifier.fillMaxHeight().tourTarget(targets, "mcp").clickable(onClick = onClaude).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxHeight().tourTarget(targets, "mcp").semantics { role = Role.Button; contentDescription = s.mcpTitle }.clickable(onClick = onClaude).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
             Text(
                 if (claudeStatus == RelayClient.Status.Connected) "${s.mcp} ●" else s.mcp,
                 color = if (claudeStatus == RelayClient.Status.Connected) BlenderColors.Text else BlenderColors.TextDim,
@@ -119,11 +124,11 @@ fun Header(
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.tourTarget(targets, "undo")) {
-            HeaderIcon(IconKind.UNDO, canUndo, onUndo)
-            HeaderIcon(IconKind.REDO, canRedo, onRedo)
+            HeaderIcon(IconKind.UNDO, canUndo, s.undo, onUndo)
+            HeaderIcon(IconKind.REDO, canRedo, s.redo, onRedo)
         }
         Box(
-            Modifier.padding(horizontal = 6.dp).size(26.dp).tourTarget(targets, "panel").clickable(onClick = onTogglePanel),
+            Modifier.padding(horizontal = 4.dp).size(32.dp).tourTarget(targets, "panel").semantics { role = Role.Button; selected = showPanel; contentDescription = s.sidePanel }.clickable(onClick = onTogglePanel),
             contentAlignment = Alignment.Center,
         ) {
             BlenderIcon(IconKind.PANEL, if (showPanel) BlenderColors.Text else BlenderColors.TextDim, 16.dp)
@@ -133,9 +138,9 @@ fun Header(
 }
 
 @Composable
-private fun HeaderIcon(kind: IconKind, enabled: Boolean, onClick: () -> Unit) {
+private fun HeaderIcon(kind: IconKind, enabled: Boolean, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(26.dp).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(32.dp).semantics { role = Role.Button; contentDescription = label }.clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         BlenderIcon(kind, if (enabled) BlenderColors.Text else BlenderColors.TextDim.copy(alpha = 0.4f), 16.dp)
@@ -149,7 +154,7 @@ private fun MenuButton(label: String, modifier: Modifier = Modifier, content: @C
     var expanded by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxHeight().then(modifier)) {
         Box(
-            Modifier.padding(vertical = 5.dp).fillMaxHeight().clip(RoundedCornerShape(9.dp)).clickable { expanded = true }.padding(horizontal = 10.dp),
+            Modifier.padding(vertical = 5.dp).fillMaxHeight().clip(RoundedCornerShape(9.dp)).semantics { role = Role.Button; contentDescription = label }.clickable { expanded = true }.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(label, color = BlenderColors.Text, fontSize = 13.sp)

@@ -8,6 +8,7 @@ import { DeviceError, type DeviceCaller } from "./device.js";
 import { handleGitHubOAuth, type OAuthEnv } from "./githubHandler.js";
 import { loadGoogleKeys, parseUserDeviceToken, userDeviceToken, verifyGoogleIdToken } from "./googleAuth.js";
 import { handleLogin } from "./login.js";
+import { homePage } from "./page.js";
 import { GUIDE, registerTools } from "./tools.js";
 
 interface Env extends OAuthEnv {
@@ -20,7 +21,7 @@ const MAX_RESULT_CHARS = 4 * 1024 * 1024;
 const MCP_RESOURCE = "https://blendra.yosiznz4.workers.dev/mcp";
 
 const json = (status: number, body: unknown, headers: HeadersInit = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", ...headers } });
 
 const mcpApiHandler = {
   async fetch(request: Request, env: Env, ctx?: unknown): Promise<Response> {
@@ -85,6 +86,10 @@ const defaultHandler = {
     const url = new URL(request.url);
 
     if (url.pathname === "/healthz") return json(200, { ok: true });
+
+    if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+      return homePage(url.origin);
+    }
 
     if (url.pathname === "/device") {
       if (request.headers.get("Upgrade") !== "websocket") return json(426, { error: "websocket required" });

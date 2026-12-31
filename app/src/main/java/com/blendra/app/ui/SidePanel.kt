@@ -28,6 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -75,19 +80,24 @@ fun SidePanel(
 
 @Composable
 private fun Outliner(scene: SceneSnapshot, onSelect: (Int) -> Unit, onToggleVisible: (Int, Boolean) -> Unit) {
+    val s = LocalStrings.current
     Column(Modifier.fillMaxWidth().background(BlenderColors.PanelAlt)) {
         Text(LocalStrings.current.sceneCollection, color = BlenderColors.Text, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp))
         Text(LocalStrings.current.collection, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(start = 20.dp, bottom = 2.dp))
+        if (scene.objects.isEmpty()) {
+            Text(s.emptyScene, color = BlenderColors.TextDim, fontSize = 11.sp, modifier = Modifier.padding(start = 20.dp, end = 8.dp, bottom = 6.dp))
+        }
         LazyColumn(Modifier.heightIn(max = 96.dp)) {
             items(scene.objects, key = { it.id }) { obj ->
                 val isSelected = obj.id == scene.selectedId
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(24.dp)
+                        .height(32.dp)
                         .padding(horizontal = 4.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (isSelected) BlenderColors.Selected else BlenderColors.PanelAlt)
+                        .semantics { role = Role.Button; selected = isSelected; contentDescription = obj.name }
                         .clickable { onSelect(obj.id) }
                         .padding(start = 24.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -100,7 +110,7 @@ private fun Outliner(scene: SceneSnapshot, onSelect: (Int) -> Unit, onToggleVisi
                         maxLines = 1,
                         modifier = Modifier.weight(1f).padding(start = 6.dp),
                     )
-                    Box(Modifier.size(22.dp).clickable { onToggleVisible(obj.id, !obj.visible) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(32.dp).semantics { role = Role.Button; contentDescription = if (obj.visible) s.hideObject else s.showObject }.clickable { onToggleVisible(obj.id, !obj.visible) }, contentAlignment = Alignment.Center) {
                         BlenderIcon(if (obj.visible) IconKind.EYE else IconKind.EYE_OFF, BlenderColors.Text, 14.dp)
                     }
                 }
@@ -176,10 +186,11 @@ private fun MaterialSection(material: ObjectMaterial, onChange: (ObjectMaterial)
                 Box(
                     Modifier
                         .padding(end = 4.dp)
-                        .size(26.dp)
+                        .size(30.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(Color(rgb[0], rgb[1], rgb[2]))
                         .border(if (hex == current) 2.dp else 1.dp, if (hex == current) BlenderColors.Text else BlenderColors.Border, RoundedCornerShape(4.dp))
+                        .semantics { role = Role.RadioButton; selected = hex == current; contentDescription = hex }
                         .clickable { material.withColor(hex)?.let(onChange) },
                 )
             }
@@ -193,7 +204,6 @@ private fun MaterialSection(material: ObjectMaterial, onChange: (ObjectMaterial)
             text = String.format(Locale.US, "%.1f", material.roughness),
             onMinus = { onChange(material.copy(roughness = step(material.roughness, -1))) },
             onPlus = { onChange(material.copy(roughness = step(material.roughness, +1))) },
-            onEdit = {},
         )
     }
     Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -202,22 +212,21 @@ private fun MaterialSection(material: ObjectMaterial, onChange: (ObjectMaterial)
             text = String.format(Locale.US, "%.1f", material.metallic),
             onMinus = { onChange(material.copy(metallic = step(material.metallic, -1))) },
             onPlus = { onChange(material.copy(metallic = step(material.metallic, +1))) },
-            onEdit = {},
         )
     }
 }
 
 /** Blender-style number field: ‹ value › with the value tappable for typing an exact number. */
 @Composable
-private fun NumberField(text: String, onMinus: () -> Unit, onPlus: () -> Unit, onEdit: () -> Unit) {
+private fun NumberField(text: String, onMinus: () -> Unit, onPlus: () -> Unit, onEdit: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(3.dp)).background(BlenderColors.Field),
+        Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(3.dp)).background(BlenderColors.Field),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(28.dp).fillMaxHeight().clickable(onClick = onMinus), contentAlignment = Alignment.Center) {
             Text("‹", color = BlenderColors.Text, fontSize = 15.sp)
         }
-        Box(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onEdit), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxHeight().then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier), contentAlignment = Alignment.Center) {
             Text(text, color = BlenderColors.Text, fontSize = 12.sp, maxLines = 1)
         }
         Box(Modifier.width(28.dp).fillMaxHeight().clickable(onClick = onPlus), contentAlignment = Alignment.Center) {

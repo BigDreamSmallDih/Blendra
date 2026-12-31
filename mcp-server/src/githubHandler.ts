@@ -28,7 +28,7 @@ function readCookie(request: Request, name: string): string | null {
     const idx = part.indexOf("=");
     if (idx === -1) continue;
     const k = part.slice(0, idx).trim();
-    if (k === name) return decodeURIComponent(part.slice(idx + 1).trim());
+    if (k === name) { try { return decodeURIComponent(part.slice(idx + 1).trim()); } catch { return null; } }
   }
   return null;
 }
@@ -39,7 +39,7 @@ function clearCookie(isHttps: boolean): string {
 
 function failed(status: number, message: string, headers: HeadersInit = {}): Response {
   console.warn(`github sign-in failed (${status}): ${message}`);
-  return page(status, "Sign-in failed", `<p>${escapeHtml(message)}</p>`, headers);
+  return page(status, "Sign-in failed", `<p>${escapeHtml(message)}</p><p>Close this tab and add the connector again in your AI app.</p>`, headers);
 }
 
 export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promise<Response> {
@@ -61,7 +61,7 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
 
     return new Response(null, {
       status: 302,
-      headers: { Location: ghAuth.toString() },
+      headers: { Location: ghAuth.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
     });
   }
 
@@ -80,20 +80,31 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
       return failed(400, "This sign-in was already used. Start again from the connector.", { "Set-Cookie": clearCookie(isHttps) });
     }
 
-    const oauthRequest = JSON.parse(stored) as AuthRequest;
+    let oauthRequest: AuthRequest;
+    try {
+      oauthRequest = JSON.parse(stored) as AuthRequest;
+    } catch {
+      return failed(502, "This sign-in could not be read.", { "Set-Cookie": clearCookie(isHttps) });
+    }
 
-    const tokenResp = await fetch("https://github.com/login/oauth/access_token", {
-      method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({
-        client_id: env.GITHUB_CLIENT_ID,
-        client_secret: env.GITHUB_CLIENT_SECRET,
-        code,
-        redirect_uri: `${url.origin}/callback`,
-      }),
-    });
+    let tokenResp: Response;
+    try {
+      tokenResp = await fetch("https://github.com/login/oauth/access_token", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({
+          client_id: env.GITHUB_CLIENT_ID,
+          client_secret: env.GITHUB_CLIENT_SECRET,
+          code,
+          redirect_uri: `${url.origin}/callback`,
+        }),
+      });
+    } catch {
+      return failed(502, "Could not reach GitHub. Start again from the connector.", { "Set-Cookie": clearCookie(isHttps) });
+    }
 
-    const tokenData = (await tokenResp.json()) as {
+    const tokenData = (await tokenResp.json().catch(() => ({}))) as {
       access_token?: string;
       error?: string;
       error_description?: string;
@@ -103,43 +114,62 @@ export async function handleGitHubOAuth(request: Request, env: OAuthEnv): Promis
       return failed(400, tokenData.error_description ?? tokenData.error ?? "GitHub token exchange failed", { "Set-Cookie": clearCookie(isHttps) });
     }
 
-    const userResp = await fetch("https://api.github.com/user", {
-      headers: {
-        Authorization: `Bearer ${tokenData.access_token}`,
-        Accept: "application/vnd.github+json",
-        "User-Agent": "blendra-mcp-worker",
-      },
-    });
+    let userResp: Response;
+    try {
+      userResp = await fetch("https://api.github.com/user", {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "blendra-mcp-worker",
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      return failed(502, "Could not reach GitHub. Start again from the connector.", { "Set-Cookie": clearCookie(isHttps) });
+    }
 
     if (!userResp.ok) {
       return failed(502, "Could not read your GitHub profile.", { "Set-Cookie": clearCookie(isHttps) });
     }
 
-    const ghUser = (await userResp.json()) as { id: number; login: string; name: string | null };
+    const ghUser = (await userResp.json().catch(() => null)) as { id: number; login: string; name: string | null } | null;
+    if (!ghUser || typeof ghUser.login !== "string") {
+      return failed(502, "Could not read your GitHub profile.", { "Set-Cookie": clearCookie(isHttps) });
+    }
 
     const allowed = (env.ALLOWED_GITHUB_USERNAMES ?? "")
       .split(",")
       .map((u) => u.trim().toLowerCase())
       .filter(Boolean);
 
-    if (allowed.length > 0 && !allowed.includes(ghUser.login.toLowerCase())) {
+    if (allowed.length === 0) {
+      return failed(503, "GitHub sign-in is not configured on this server.", { "Set-Cookie": clearCookie(isHttps) });
+    }
+    if (!allowed.includes(ghUser.login.toLowerCase())) {
       return failed(403, `Access denied for GitHub user "${ghUser.login}". Only the repository owner can use this.`, { "Set-Cookie": clearCookie(isHttps) });
     }
 
     const scope = oauthRequest.scope.length > 0 ? oauthRequest.scope : ["mcp:read", "mcp:write"];
-    const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
+    let redirectTo: string;
+    try {
+      ({ redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
       request: oauthRequest,
       userId: String(ghUser.id),
       metadata: { label: ghUser.login },
       scope,
       // The GitHub owner keeps the original shared relay, so the existing device token keeps working.
       props: { userId: String(ghUser.id), login: ghUser.login, name: ghUser.name ?? ghUser.login, relay: "relay" },
-    });
+      }));
+    } catch {
+      return failed(502, "The server could not finish the sign-in.", { "Set-Cookie": clearCookie(isHttps) });
+    }
 
     return new Response(null, {
       status: 302,
       headers: {
         Location: redirectTo,
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
         "Set-Cookie": clearCookie(isHttps),
       },
     });

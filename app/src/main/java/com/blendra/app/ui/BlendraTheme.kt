@@ -28,6 +28,8 @@ object BlenderColors {
     val Accent: Color get() = p.accent
     val Selected: Color get() = p.selected
     val Orange: Color get() = p.orange
+    /** Black or white, whichever contrasts more with the accent (break-even luminance is ~0.18, not 0.45). */
+    val OnAccent: Color get() = if (p.accent.luminance() > 0.18f) Color(0xFF101010) else Color.White
     val AxisX = Color(0xFFFF3352)
     val AxisY = Color(0xFF8BDC00)
     val AxisZ = Color(0xFF2890FF)
@@ -67,7 +69,7 @@ private val BuiltInTypography = typographyFor(AppFont)
 @Composable
 fun BlendraTheme(content: @Composable () -> Unit) {
     val p = ThemeState.palette
-    val onAccent = if (p.accent.luminance() > 0.45f) Color(0xFF101010) else Color.White
+    val onAccent = BlenderColors.OnAccent
     val scheme = if (p.dark) {
         darkColorScheme(
             primary = p.accent, onPrimary = onAccent, background = p.panel, onBackground = p.text,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.blendra.app.camera.CameraBasis
 import com.blendra.app.camera.ScreenPoint
@@ -35,12 +37,15 @@ private val AxisColors = listOf(BlenderColors.AxisX, BlenderColors.AxisY, Blende
 /** Top-left text like Blender's "User Perspective / Collection | Cube". */
 @Composable
 fun ViewportInfo(selectedName: String?, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(LocalStrings.current.userPerspective, color = BlenderColors.Text.copy(alpha = 0.9f), fontSize = 11.sp)
+    // The viewport stays dark in every theme, so this text is always light.
+    Column(modifier.widthIn(max = 280.dp)) {
+        Text(LocalStrings.current.userPerspective, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             if (selectedName != null) "${LocalStrings.current.collection} | $selectedName" else LocalStrings.current.collection,
-            color = BlenderColors.Text.copy(alpha = 0.9f),
+            color = Color.White.copy(alpha = 0.9f),
             fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -118,11 +123,16 @@ fun NavigationGizmo(basis: CameraBasis, onSnap: (yawDegrees: Float, pitchDegrees
                 detectTapGestures { tap ->
                     val c = Offset(size.width / 2f, size.height / 2f)
                     val r = size.width * 0.34f
-                    val hit = NavAxes
+                    val candidates = NavAxes
                         .map { a -> a to Offset(c.x + dot(a.vec, basis.right) * r, c.y - dot(a.vec, basis.up) * r) }
-                        .filter { (_, p) -> hypot(p.x - tap.x, p.y - tap.y) <= 16.dp.toPx() }
-                        .minByOrNull { (a, _) -> dot(a.vec, basis.forward) } // nearest to the camera wins
-                        ?.first ?: return@detectTapGestures
+                        .map { (a, p) -> a to hypot(p.x - tap.x, p.y - tap.y) }
+                        .filter { (_, d) -> d <= 16.dp.toPx() }
+                    val hit = candidates.minByOrNull { (_, d) -> d }?.first
+                    if (hit == null) {
+                        // Centre tap returns to the default view, as the tour promises.
+                        if (hypot(c.x - tap.x, c.y - tap.y) <= 14.dp.toPx()) onSnap(0f, 0f)
+                        return@detectTapGestures
+                    }
                     val yaw = Math.toDegrees(atan2(-basis.right.z.toDouble(), basis.right.x.toDouble())).toFloat()
                     when (hit.label) {
                         "X" -> onSnap(90f, 0f)
