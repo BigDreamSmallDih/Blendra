@@ -27,3 +27,9 @@ enabled = true
 # Workers Builds runs for non-production branches. Assets, compatibility,
 # migrations and placement stay at the top level.
 [previews]
+
+# Workers Builds may run with no build command configured, in which case
+# dependencies are missing when Wrangler bundles the Worker. Installing here
+# keeps `wrangler deploy` and `wrangler preview` self-contained.
+[build]
+command = "npm ci"
