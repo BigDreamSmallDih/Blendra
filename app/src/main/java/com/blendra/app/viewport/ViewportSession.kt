@@ -10,6 +10,7 @@ import com.blendra.app.camera.CameraController
 import com.blendra.app.camera.BoundingSphere
 import com.blendra.app.camera.ScreenProjection
 import com.blendra.app.edit.AddObject
+import com.blendra.app.edit.BatchChange
 import com.blendra.app.edit.DeleteObject
 import com.blendra.app.edit.EditCommand
 import com.blendra.app.edit.EditHistory
@@ -30,6 +31,7 @@ import com.blendra.app.objects.SpawnPlacement
 import com.blendra.app.picking.ObjectPicker
 import com.blendra.app.render.EditorLighting
 import com.blendra.app.render.GroundGrid
+import com.blendra.app.render.LightingSettings
 import com.blendra.app.render.RenderEngine
 import com.blendra.app.render.SelectionHighlight
 import com.blendra.app.mcp.CommandLimits
@@ -416,6 +418,42 @@ class ViewportSession(binaries: MaterialBinaries) {
             if (sceneManager[id] == null) return false
             session.setMaterial(id, material)
             announce(RemoteVerb.PAINT, sceneManager[id])
+            return true
+        }
+
+        override fun applyTransforms(changes: List<Pair<Int, Transform>>): Boolean {
+            val before = changes.map { (id, _) -> sceneManager[id] ?: return false }
+            val edits = ArrayList<EditCommand>()
+            changes.forEachIndexed { i, (id, transform) ->
+                if (before[i].transform != transform) {
+                    sceneManager.setTransform(id, transform)
+                    edits += TransformChange(id, before[i].transform, transform)
+                }
+            }
+            if (edits.isNotEmpty()) record(if (edits.size == 1) edits[0] else BatchChange(edits))
+            announce(RemoteVerb.MOVE, changes.firstOrNull()?.let { sceneManager[it.first] })
+            return true
+        }
+
+        override fun applyMaterials(changes: List<Pair<Int, ObjectMaterial>>): Boolean {
+            val before = changes.map { (id, _) -> sceneManager[id] ?: return false }
+            val edits = ArrayList<EditCommand>()
+            changes.forEachIndexed { i, (id, material) ->
+                if (before[i].material != material) {
+                    sceneManager.setMaterial(id, material)
+                    edits += MaterialChange(id, before[i].material, material)
+                }
+            }
+            if (edits.isNotEmpty()) record(if (edits.size == 1) edits[0] else BatchChange(edits))
+            announce(RemoteVerb.PAINT, changes.firstOrNull()?.let { sceneManager[it.first] })
+            return true
+        }
+
+        override val lighting: LightingSettings get() = session.lighting.settings
+
+        override fun setLighting(settings: LightingSettings): Boolean {
+            session.lighting.apply(settings)
+            announce(RemoteVerb.OTHER, null)
             return true
         }
 

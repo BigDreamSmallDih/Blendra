@@ -2,6 +2,7 @@ package com.blendra.app.ui
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +49,9 @@ import com.blendra.app.auth.GoogleSignIn
 import com.blendra.app.mcp.RelaySettings
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.storage.Autosave
+import com.blendra.app.storage.CurrentProjectRef
 import com.blendra.app.storage.ProjectFile
+import com.blendra.app.storage.ProjectLibrary
 import com.blendra.app.transform.TransformEditor
 import com.blendra.app.transform.TransformMode
 import com.blendra.app.viewport.FilamentViewport
@@ -92,6 +95,15 @@ fun EditorScreen(
     val scope = rememberCoroutineScope()
     var pendingOpen by remember { mutableStateOf<Uri?>(null) }
     var autosave by remember { mutableStateOf<Autosave?>(null) }
+    // The Recent-library entry this editing session belongs to. Null until its first autosave
+    // creates the entry; opening another project resets it so that project gets its own entry
+    // instead of overwriting this one.
+    val home = homeTextFor(str)
+    val library = remember { ProjectLibrary(java.io.File(context.filesDir, "projects")) }
+    val currentRef = remember { CurrentProjectRef(java.io.File(context.filesDir, "current-project.txt")) }
+    var libraryId by remember { mutableStateOf<String?>(null) }
+    var libraryName by remember { mutableStateOf("") }
+    var libraryInitialized by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var editState by remember { mutableStateOf(com.blendra.app.viewport.EditState()) }
     val editText = editTextFor(str)
@@ -148,6 +160,11 @@ fun EditorScreen(
             }
             try {
                 val n = s.loadProject(String(bytes, Charsets.UTF_8))
+                // An opened file is its own Recent entry, named after the file; the next autosave
+                // creates it instead of overwriting the project that was open before.
+                libraryId = null
+                libraryName = displayName(context, uri) ?: home.untitledProject
+                autosave?.schedule()
                 toast(context, str.openedProject(n))
             } catch (e: ProjectFile.ProjectFormatException) {
                 toast(context, "${str.cannotOpen}: ${e.message}")
@@ -263,16 +280,63 @@ fun EditorScreen(
                     onSessionChanged = { s ->
                         session = s
                         if (s != null) {
-                            val saver = Autosave(java.io.File(context.filesDir, "autosave.blendra.json")) { s.projectJson() }
+                            // Which Recent entry this session edits. Set once: if the viewport is
+                            // recreated mid-session the entry created meanwhile must not fork.
+                            if (!libraryInitialized) {
+                                libraryInitialized = true
+                                when (start) {
+                                    is StartAction.FromLibrary -> {
+                                        libraryId = start.id
+                                        libraryName = start.name
+                                    }
+                                    // Continue keeps editing the entry the autosave belongs to;
+                                    // without a recorded one (older installs) the first autosave
+                                    // creates it, migrating the last session into Recent.
+                                    StartAction.Continue -> {
+                                        val ref = currentRef.read()
+                                        libraryId = ref?.first
+                                        libraryName = ref?.second ?: home.lastSession
+                                    }
+                                    is StartAction.FromTemplate -> libraryName = when (start.template) {
+                                        Template.EMPTY -> home.templateEmpty
+                                        Template.STUDIO -> home.templateStudio
+                                        Template.PLAYGROUND -> home.templatePlayground
+                                    }
+                                    else -> libraryName = home.untitledProject
+                                }
+                            }
+                            // Every autosave also stores the scene in its Recent entry (creating it
+                            // on first save), so each project keeps its own entry in the library
+                            // while the autosave file stays the "Last session" mirror.
+                            val saver = Autosave(java.io.File(context.filesDir, "autosave.blendra.json")) {
+                                val text = s.projectJson()
+                                library.save(libraryId, libraryName.ifBlank { home.untitledProject }, text)?.let { entry ->
+                                    libraryId = entry.id
+                                    libraryName = entry.name
+                                    currentRef.write(entry.id, entry.name)
+                                }
+                                text
+                            }
                             autosave = saver
                             // Bring back the last scene before listening, so the restore is not saved over itself.
+                            var loaded = false
                             when (start) {
-                                StartAction.Continue -> saver.read()?.let { text -> runCatching { s.loadProject(text) } }
-                                is StartAction.FromTemplate -> runCatching { s.loadProject(Templates.json(start.template)) }
+                                StartAction.Continue -> saver.read()?.let { text ->
+                                    loaded = runCatching { s.loadProject(text) }.isSuccess
+                                }
+                                is StartAction.FromTemplate ->
+                                    loaded = runCatching { s.loadProject(Templates.json(start.template)) }.isSuccess
+                                is StartAction.FromLibrary -> library.read(start.id)?.let { text ->
+                                    loaded = runCatching { s.loadProject(text) }.isSuccess
+                                }
                                 else -> {}
                             }
                             s.setOnSceneChanged { snap -> scene = snap; saver.schedule() }
-                            if (start != StartAction.Continue) saver.schedule()
+                            // A new project gets its Recent entry right away, and a restored one is
+                            // bumped to the top and mirrored into the autosave. When restoring
+                            // failed the autosave/entry is left untouched until the user edits,
+                            // and an opened file schedules its own save once it has loaded.
+                            if (start == StartAction.New || loaded) saver.schedule()
                         } else {
                             autosave?.cancel()
                             autosave = null
@@ -440,6 +504,18 @@ fun EditorScreen(
 
 private fun toast(context: Context, message: String) =
     Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+
+/** The picked file's name without its project extension, for naming its Recent entry. */
+private suspend fun displayName(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            cursor.getString(0)
+                ?.removeSuffix(".blendra.json")?.removeSuffix(".json")
+                ?.trim()?.takeIf { it.isNotBlank() }
+        }
+    }.getOrNull()
+}
 
 private suspend fun writeTo(context: Context, uri: Uri, bytes: ByteArray): Boolean = withContext(Dispatchers.IO) {
     runCatching {

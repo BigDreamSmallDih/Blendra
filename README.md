@@ -43,8 +43,8 @@ connect over the Model Context Protocol (MCP) and model with you while you watch
 **Aero (the render layer, on Filament)**
 - Procedural sky lighting and reflections, soft shadows, ground grid, selection outline, screenshots for the AI.
 
-**AI through MCP (30 tools)**
-- Tools: `create_object`, `create_objects`, `transform_object`, `set_material`, `rename_object`, `set_visibility`, `duplicate_object`, `delete_object` (asks you first), `select_object`, `set_camera`, `frame_all`, `inspect_scene`, `screenshot`, `export_scene`, `undo`, `redo`, `get_guide`, and the DraMesh tools: `create_mesh`, `update_mesh`, `get_mesh`, `create_lathe`, `create_extrude`, `join_objects`, `mirror_object`, `convert_to_mesh`, `subdivide_mesh`, `smooth_mesh`, `bevel_mesh`, `array_object`, `deform_mesh`.
+**AI through MCP (33 tools)**
+- Tools: `create_object`, `create_objects`, `transform_object`, `transform_objects`, `set_material`, `apply_material_preset`, `set_lighting`, `rename_object`, `set_visibility`, `duplicate_object`, `delete_object` (asks you first), `select_object`, `set_camera`, `frame_all`, `inspect_scene`, `screenshot`, `export_scene`, `undo`, `redo`, `get_guide`, and the DraMesh tools: `create_mesh`, `update_mesh`, `get_mesh`, `create_lathe`, `create_extrude`, `join_objects`, `mirror_object`, `convert_to_mesh`, `subdivide_mesh`, `smooth_mesh`, `bevel_mesh`, `array_object`, `deform_mesh`.
 - The AI only gets that fixed list. It cannot read device files or run commands. Every command is validated, deleting asks you first, and every change can be undone.
 - Built-in guide for the AI (`get_guide`): coordinates, workflow and DraMesh tips.
 - Sign in with Google (optional): every account gets its own private connection. It can run on the Cloudflare Workers free plan, within that plan's limits. The hosted server also serves a small landing page at its root that explains how to connect.

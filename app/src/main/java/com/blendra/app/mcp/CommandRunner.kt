@@ -1,11 +1,14 @@
 package com.blendra.app.mcp
 
+import com.blendra.app.render.LightingSettings
 import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
 import com.blendra.app.storage.Json
+import com.blendra.app.transform.RotationMath
 import com.blendra.app.transform.Transform
+import com.blendra.app.transform.TransformEditor
 import com.blendra.app.transform.Vec3
 import java.util.Base64
 
@@ -22,6 +25,14 @@ interface SceneControl {
     fun delete(id: Int): Boolean
     fun setTransform(id: Int, transform: Transform): Boolean
     fun setMaterial(id: Int, material: ObjectMaterial): Boolean
+    /** Applies every transform as ONE undo step. False (nothing applied) when an id is unknown. */
+    fun applyTransforms(changes: List<Pair<Int, Transform>>): Boolean
+    /** Applies every material as ONE undo step. False (nothing applied) when an id is unknown. */
+    fun applyMaterials(changes: List<Pair<Int, ObjectMaterial>>): Boolean
+    /** Current editor lighting (view state). */
+    val lighting: LightingSettings
+    /** Applies editor lighting. Not recorded in undo history, like camera moves. */
+    fun setLighting(settings: LightingSettings): Boolean
     fun rename(id: Int, name: String): Boolean
     fun setVisible(id: Int, visible: Boolean): Boolean
     fun duplicate(id: Int): SceneObject?
@@ -59,6 +70,9 @@ class CommandRunner(private val scene: SceneControl) {
         is Command.DeleteObject -> delete(command)
         is Command.TransformObject -> transform(command)
         is Command.SetMaterial -> setMaterial(command)
+        is Command.TransformObjects -> transformObjects(command)
+        is Command.ApplyMaterialPreset -> applyMaterialPreset(command)
+        is Command.SetLighting -> setLighting(command)
         is Command.RenameObject -> withObject(command.id) { scene.rename(command.id, command.name); updated(command.id) }
         is Command.SetVisibility -> withObject(command.id) { scene.setVisible(command.id, command.visible); updated(command.id) }
         is Command.DuplicateObject -> duplicate(command)
@@ -250,6 +264,100 @@ class CommandRunner(private val scene: SceneControl) {
         updated(c.id)
     }
 
+    /**
+     * Group transform: scale and rotate every position about the pivot, shift by the offset,
+     * turn each object's own rotation with the group and multiply its scale. Computed and
+     * validated for every object first, so a bad result changes nothing.
+     */
+    private fun transformObjects(c: Command.TransformObjects): Outcome {
+        val objs = c.ids.map { find(it) ?: return noObject(it) }
+        val pivot = c.pivot ?: Vec3(
+            objs.map { it.transform.position.x }.average().toFloat(),
+            objs.map { it.transform.position.y }.average().toFloat(),
+            objs.map { it.transform.position.z }.average().toFloat(),
+        )
+        val factor = c.scaleFactor ?: 1f
+        val group = c.rotationDegrees?.let { RotationMath.fromEuler(it) }
+        val offset = c.offset ?: Vec3.ZERO
+        val changes = ArrayList<Pair<Int, Transform>>(objs.size)
+        for (obj in objs) {
+            val t = obj.transform
+            var rel = floatArrayOf(
+                (t.position.x - pivot.x) * factor,
+                (t.position.y - pivot.y) * factor,
+                (t.position.z - pivot.z) * factor,
+            )
+            if (group != null) {
+                rel = floatArrayOf(
+                    group[0] * rel[0] + group[1] * rel[1] + group[2] * rel[2],
+                    group[3] * rel[0] + group[4] * rel[1] + group[5] * rel[2],
+                    group[6] * rel[0] + group[7] * rel[1] + group[8] * rel[2],
+                )
+            }
+            val position = Vec3(pivot.x + rel[0] + offset.x, pivot.y + rel[1] + offset.y, pivot.z + rel[2] + offset.z)
+            val scale = Vec3(t.scale.x * factor, t.scale.y * factor, t.scale.z * factor)
+            val eps = 1e-4f
+            fun inRange(v: Float, min: Float, max: Float) = v.isFinite() && v >= min - eps && v <= max + eps
+            if (!inRange(position.x, -TransformEditor.MAX_POSITION, TransformEditor.MAX_POSITION) ||
+                !inRange(position.y, -TransformEditor.MAX_POSITION, TransformEditor.MAX_POSITION) ||
+                !inRange(position.z, -TransformEditor.MAX_POSITION, TransformEditor.MAX_POSITION)
+            ) {
+                return Outcome.Failure("moving object ${obj.id} would take it outside the +-${TransformEditor.MAX_POSITION.toInt()} unit work area; nothing was moved")
+            }
+            if (!inRange(scale.x, TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE) ||
+                !inRange(scale.y, TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE) ||
+                !inRange(scale.z, TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE)
+            ) {
+                return Outcome.Failure("scaling object ${obj.id} by $factor would take its scale outside ${TransformEditor.MIN_SCALE} to ${TransformEditor.MAX_SCALE}; nothing was moved")
+            }
+            val rotation = if (group == null) t.rotationDegrees
+                else RotationMath.toEulerDegrees(RotationMath.multiply(group, RotationMath.fromEuler(t.rotationDegrees)))
+            changes += obj.id to Transform(
+                position = position,
+                rotationDegrees = rotation,
+                scale = Vec3(
+                    scale.x.coerceIn(TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE),
+                    scale.y.coerceIn(TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE),
+                    scale.z.coerceIn(TransformEditor.MIN_SCALE, TransformEditor.MAX_SCALE),
+                ),
+            )
+        }
+        if (!scene.applyTransforms(changes)) return Outcome.Failure("could not transform the objects; nothing was moved")
+        return updatedMany(c.ids)
+    }
+
+    private fun applyMaterialPreset(c: Command.ApplyMaterialPreset): Outcome {
+        val objs = c.ids.map { find(it) ?: return noObject(it) }
+        val patch = MaterialPresets.patch(c.preset, c.color)
+            ?: return Outcome.Failure("unknown material preset '${c.preset}'")
+        val changes = objs.map { it.id to patch.applyTo(it.material) }
+        if (!scene.applyMaterials(changes)) return Outcome.Failure("could not apply the material preset; nothing was changed")
+        return updatedMany(c.ids, extra = ",\"preset\":${Json.quote(c.preset)}")
+    }
+
+    private fun setLighting(c: Command.SetLighting): Outcome {
+        val before = scene.lighting
+        val after = LightingSettings(
+            sunIntensity = c.sunIntensity ?: before.sunIntensity,
+            sunDirection = c.sunDirection ?: before.sunDirection,
+            ambientIntensity = c.ambientIntensity ?: before.ambientIntensity,
+            shadows = c.shadows ?: before.shadows,
+        )
+        if (!scene.setLighting(after)) return Outcome.Failure("could not change the lighting")
+        return Outcome.Success("{\"lighting\":${describeLighting(scene.lighting)}}")
+    }
+
+    private fun describeLighting(l: LightingSettings): String {
+        val d = l.sunDirection
+        return "{\"sun_intensity\":${Json.number(l.sunIntensity)},\"sun_direction\":[${Json.number(d.x)},${Json.number(d.y)},${Json.number(d.z)}]," +
+            "\"ambient_intensity\":${Json.number(l.ambientIntensity)},\"shadows\":${l.shadows}}"
+    }
+
+    private fun updatedMany(ids: List<Int>, extra: String = ""): Outcome {
+        val updated = ids.map { find(it) ?: return noObject(it) }
+        return Outcome.Success(updated.joinToString(",", "{\"updated\":[", "],\"count\":${ids.size}$extra}") { describe(it) })
+    }
+
     private fun duplicate(c: Command.DuplicateObject): Outcome {
         if (find(c.id) == null) return noObject(c.id)
         if (scene.objects.size >= CommandLimits.MAX_OBJECTS) {
@@ -287,7 +395,9 @@ class CommandRunner(private val scene: SceneControl) {
     }
 
     private fun inspect(): String =
-        scene.objects.joinToString(",", "{\"selected\":${scene.selectedId ?: "null"},\"objects\":[", "]}") { describe(it) }
+        scene.objects.joinToString(
+            ",", "{\"selected\":${scene.selectedId ?: "null"},\"lighting\":${describeLighting(scene.lighting)},\"objects\":[", "]}",
+        ) { describe(it) }
 
     private fun export(): Outcome {
         val glb = scene.exportGlb() ?: return Outcome.Failure("nothing visible to export")

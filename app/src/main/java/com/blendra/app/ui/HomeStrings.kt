@@ -9,9 +9,10 @@ data class HomeText(
     val chooseTheme: String, val chooseThemeHint: String, val theme: String, val continueButton: String,
     val next: String, val back: String, val done: String, val skip: String, val stepOf: String,
     val roleOwner: String, val roleProgrammer: String, val madeBy: String, val goHome: String, val help: String,
-    val engineLabel: String,
+    val engineLabel: String, val untitledProject: String, val deleteProject: String, val deleteProjectBody: String,
 ) {
     fun objectCount(n: Int) = if (this === IndonesianHome) "$n objek" else if (n == 1) "1 object" else "$n objects"
+    fun deleteProjectTitle(name: String) = if (this === IndonesianHome) "Hapus \"$name\"?" else "Delete \"$name\"?"
 }
 
 val EnglishHome = HomeText(
@@ -26,6 +27,8 @@ val EnglishHome = HomeText(
     continueButton = "Continue", next = "Next", back = "Back", done = "Done", skip = "Skip", stepOf = "of",
     roleOwner = "Creator and owner", roleProgrammer = "Programmer, regular updates", madeBy = "Made with Blen",
     goHome = "Home", help = "Help", engineLabel = "DraMesh 1.4 · Aero",
+    untitledProject = "Untitled project", deleteProject = "Delete project",
+    deleteProjectBody = "This removes it from Recent on this device. Files you exported are not affected.",
 )
 
 val IndonesianHome = HomeText(
@@ -40,6 +43,8 @@ val IndonesianHome = HomeText(
     continueButton = "Lanjut", next = "Berikut", back = "Kembali", done = "Selesai", skip = "Lewati", stepOf = "dari",
     roleOwner = "Pembuat dan pemilik", roleProgrammer = "Programmer, pembaruan rutin", madeBy = "Dibuat bersama Blen",
     goHome = "Beranda", help = "Bantuan", engineLabel = "DraMesh 1.4 · Aero",
+    untitledProject = "Project tanpa judul", deleteProject = "Hapus project",
+    deleteProjectBody = "Project ini dihapus dari daftar Terbaru di perangkat ini. File yang sudah kamu ekspor tidak terpengaruh.",
 )
 
 fun homeTextFor(s: Strings): HomeText = if (s === IndonesianStrings) IndonesianHome else EnglishHome

@@ -118,7 +118,7 @@ export function homePage(origin: string): Response {
     <article class="card"><div class="tag">Aero</div><h2>Filament rendering</h2>
       <p>Procedural sky lighting and reflections, soft shadows, a ground grid, selection outlines and viewport
       screenshots so the AI can check its own work.</p></article>
-    <article class="card"><div class="tag">MCP</div><h2>30 safe AI tools</h2>
+    <article class="card"><div class="tag">MCP</div><h2>33 safe AI tools</h2>
       <p>The AI gets a fixed, validated tool list only. It cannot read device files or run commands, and each
       Google account gets its own private connection to its own phone.</p></article>
   </section>
