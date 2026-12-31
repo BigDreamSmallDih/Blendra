@@ -21,6 +21,7 @@ data class Strings(
     val sidePanel: String, val none: String, val cube: String, val sphere: String, val cylinder: String,
     val cone: String, val torus: String, val capsule: String, val plane: String, val wedge: String,
     val duplicate: String, val delete: String, val objectMode: String,
+    val moveTool: String, val rotateTool: String, val scaleTool: String, val showObject: String, val hideObject: String, val emptyScene: String,
     // viewport and panels
     val userPerspective: String, val collection: String, val sceneCollection: String, val noActiveObject: String,
     val location: String, val rotation: String, val scale: String, val material: String, val rough: String, val metal: String,
@@ -58,6 +59,7 @@ val EnglishStrings = Strings(
     sidePanel = "Side Panel", none = "None", cube = "Cube", sphere = "Sphere", cylinder = "Cylinder",
     cone = "Cone", torus = "Torus", capsule = "Capsule", plane = "Plane", wedge = "Wedge",
     duplicate = "Duplicate", delete = "Delete", objectMode = "Object Mode",
+    moveTool = "Move", rotateTool = "Rotate", scaleTool = "Scale", showObject = "Show object", hideObject = "Hide object", emptyScene = "No objects yet — use the Add menu to start.",
     userPerspective = "User Perspective", collection = "Collection", sceneCollection = "Scene Collection",
     noActiveObject = "No active object", location = "Location", rotation = "Rotation", scale = "Scale",
     material = "Material", rough = "Rough", metal = "Metal",
@@ -88,6 +90,7 @@ val IndonesianStrings = Strings(
     sidePanel = "Panel Samping", none = "Tidak ada", cube = "Kubus", sphere = "Bola", cylinder = "Silinder",
     cone = "Kerucut", torus = "Torus", capsule = "Kapsul", plane = "Bidang", wedge = "Baji",
     duplicate = "Duplikat", delete = "Hapus", objectMode = "Mode Objek",
+    moveTool = "Geser", rotateTool = "Putar", scaleTool = "Skala", showObject = "Tampilkan objek", hideObject = "Sembunyikan objek", emptyScene = "Belum ada objek — pakai menu Tambah untuk mulai.",
     userPerspective = "Perspektif Pengguna", collection = "Koleksi", sceneCollection = "Koleksi Scene",
     noActiveObject = "Tidak ada objek aktif", location = "Posisi", rotation = "Rotasi", scale = "Skala",
     material = "Material", rough = "Kasar", metal = "Logam",

@@ -151,7 +151,7 @@ fun EditBar(
 private fun Chip(label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Text(
         label,
-        color = if (on) Color(0xFF1B1B1F) else if (enabled) BlenderColors.Text else BlenderColors.TextDim,
+        color = if (on) BlenderColors.OnAccent else if (enabled) BlenderColors.Text else BlenderColors.TextDim,
         fontSize = 12.sp,
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))

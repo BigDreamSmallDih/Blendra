@@ -34,8 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,10 +69,11 @@ private fun HomeButton(text: String, primary: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(48.dp)
             .clip(shape)
             .background(if (primary) BlenderColors.Accent else BlenderColors.Panel)
             .border(1.dp, if (primary) BlenderColors.Accent else BlenderColors.Border, shape)
+            .semantics { role = Role.Button; contentDescription = text }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -82,8 +87,7 @@ private fun HomeButton(text: String, primary: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun onAccentColor(): Color =
-    if (BlenderColors.Accent.luminance() > 0.45f) Color(0xFF101010) else Color.White
+private fun onAccentColor(): Color = BlenderColors.OnAccent
 
 @Composable
 private fun Card(title: String, subtitle: String, onClick: () -> Unit) {
@@ -94,6 +98,7 @@ private fun Card(title: String, subtitle: String, onClick: () -> Unit) {
             .clip(shape)
             .background(BlenderColors.Header)
             .border(1.dp, BlenderColors.Border, shape)
+            .semantics { role = Role.Button; contentDescription = "$title. $subtitle" }
             .clickable(onClick = onClick)
             .padding(14.dp),
     ) {
@@ -119,13 +124,13 @@ fun HomeScreen(onStart: (StartAction) -> Unit, onSettings: () -> Unit) {
 
     Row(Modifier.fillMaxSize().background(BlenderColors.Panel).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(
-            Modifier.weight(0.4f).fillMaxHeight().background(BlenderColors.Header).padding(24.dp),
+            Modifier.weight(0.4f).fillMaxHeight().background(BlenderColors.Header).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Blendra", color = BlenderColors.Text, fontSize = 38.sp, fontWeight = FontWeight.Bold)
             Text(h.tagline, color = BlenderColors.TextDim, fontSize = 13.sp)
             Text(h.engineLabel, color = BlenderColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(16.dp))
             HomeButton(h.newProject, primary = true) { onStart(StartAction.New) }
             HomeButton(h.openFile, primary = false) { openLauncher.launch(arrayOf("*/*")) }
             HomeButton(h.tutorial, primary = false) { showTutorial = true }
@@ -135,7 +140,7 @@ fun HomeScreen(onStart: (StartAction) -> Unit, onSettings: () -> Unit) {
         Column(Modifier.weight(0.6f).fillMaxHeight().padding(24.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 listOf(h.recent, h.templates).forEachIndexed { i, label ->
-                    Column(Modifier.clickable { tab = i }) {
+                    Column(Modifier.semantics { role = Role.Tab; selected = tab == i; contentDescription = label }.clickable { tab = i }.padding(vertical = 8.dp)) {
                         Text(
                             label, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                             color = if (tab == i) BlenderColors.Text else BlenderColors.TextDim,

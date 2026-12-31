@@ -5,11 +5,11 @@ Status ditulis apa adanya: **Selesai** = sudah rilis dan ada tes; **Berikutnya**
 
 | Area | Status |
 |---|---|
-| DraMesh 1.0-1.2 (lathe, extrude, join, mirror, subdivide, smooth, bevel, array, taper, twist) | Done / Selesai |
+| DraMesh 1.0-1.4 (lathe, extrude, join, mirror, subdivide, smooth, bevel, array, taper, twist, Edit Mode) | Done / Selesai |
 | MCP over OAuth, Google sign-in, per-account relay | Done / Selesai |
 | Export GLB | Done / Selesai |
-| **Import GLB** (DraMesh 1.3) | In this build / Di build ini. Triangles only; no textures, skins or animation. Big models are simplified to the mesh limits. |
-| **Models panel** with Sketchfab (CC-licensed, user-triggered download, personal API token kept on the phone) | Next / Berikutnya (needs GLB import) |
+| **Import GLB** | Done / Selesai. Triangles only; no textures, skins or animation. Big models are simplified to the mesh limits. |
+| **Models panel** with Sketchfab (CC-licensed, user-triggered download, personal API token kept on the phone) | Next / Berikutnya |
 | Better texturing + auto UV (Aero 1.1) | Next / Berikutnya |
 | Keyframe animation (position, rotation, scale, GLB animation export) | Next / Berikutnya |
 | Export presets for Unity and other engines (OBJ, FBX) | Next / Berikutnya |

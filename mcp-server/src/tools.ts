@@ -64,7 +64,7 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
 
   server.tool(
     "create_object",
-    "Add a primitive (cube, sphere or cylinder) to the scene. Y is up. A unit primitive is 1 unit across; position is in scene units.",
+    "Add a primitive (cube, sphere, cylinder, cone, torus, plane, capsule or wedge) to the scene. Y is up. A unit primitive is 1 unit across; position is in scene units.",
     createShape,
     (args) => run(hub, "create_object", args, READ_TIMEOUT_MS),
   );

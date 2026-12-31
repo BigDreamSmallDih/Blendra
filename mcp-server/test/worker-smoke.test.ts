@@ -13,6 +13,13 @@ test("healthz is open", opts, async () => {
   assert.equal((await fetch(`http://${base}/healthz`)).status, 200);
 });
 
+test("the root serves the landing page", opts, async () => {
+  const r = await fetch(`http://${base}/`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type") ?? "", /text\/html/);
+  assert.ok((await r.text()).includes("3D modeling on your phone"));
+});
+
 test("/mcp refuses requests without a valid OAuth token", opts, async () => {
   assert.equal((await fetch(`http://${base}/mcp`, { method: "POST", body: "{}" })).status, 401);
   const r = await fetch(`http://${base}/mcp`, { method: "POST", headers: { Authorization: "Bearer nope" }, body: "{}" });
