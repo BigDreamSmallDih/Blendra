@@ -44,6 +44,34 @@ sealed interface Command {
     ) : Command
 
     data class SetMaterial(val id: Int, val patch: MaterialPatch) : Command
+
+    /**
+     * Moves/rotates/scales several objects as one group (at most [CommandLimits.MAX_BATCH]):
+     * positions are scaled by [scaleFactor] and turned by [rotationDegrees] about [pivot]
+     * (the objects' centre when null), then shifted by [offset]. Each object's own rotation
+     * turns with the group and its scale multiplies by [scaleFactor]. All or nothing, one undo step.
+     */
+    data class TransformObjects(
+        val ids: List<Int>,
+        val offset: Vec3?,
+        val rotationDegrees: Vec3?,
+        val scaleFactor: Float?,
+        val pivot: Vec3?,
+    ) : Command
+
+    /** Applies a [MaterialPresets] look to several objects at once; [color] overrides the preset colour. One undo step. */
+    data class ApplyMaterialPreset(val ids: List<Int>, val preset: String, val color: String?) : Command
+
+    /**
+     * Editor lighting (view state, like the camera: not part of the scene, not undoable).
+     * Only the fields that are not null change; intensities are multipliers of the defaults.
+     */
+    data class SetLighting(
+        val sunIntensity: Float?,
+        val sunDirection: Vec3?,
+        val ambientIntensity: Float?,
+        val shadows: Boolean?,
+    ) : Command
     data class RenameObject(val id: Int, val name: String) : Command
     data class SetVisibility(val id: Int, val visible: Boolean) : Command
     data class DuplicateObject(val id: Int) : Command

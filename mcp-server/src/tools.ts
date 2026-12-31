@@ -89,6 +89,53 @@ export function registerTools(server: McpServer, hub: DeviceCaller): void {
   );
 
   server.tool(
+    "transform_objects",
+    "Move, rotate and/or scale several objects as ONE group in a single call (all or nothing, one undo step). " +
+      "offset shifts every object by [x, y, z]; rotation turns the group by Euler degrees about pivot " +
+      "(default: the centre of the listed objects) and turns each object with it; scale_factor multiplies " +
+      "each object's size and its distance from the pivot. Use it to move a whole assembly (a robot arm, a car) " +
+      "instead of many transform_object calls.",
+    {
+      ids: z.array(id).min(1).max(50),
+      offset: vec(z.number().min(-2000).max(2000)).optional().describe("Shift applied to every object [x, y, z]"),
+      rotation: vec(z.number().min(-360).max(360)).optional().describe("Group rotation in Euler degrees (X, Y, Z) about the pivot"),
+      scale_factor: z.number().min(0.01).max(100).optional().describe("Uniform scale multiplier (2 = twice as big, 0.5 = half)"),
+      pivot: vec(pos).optional().describe("Centre the group rotates/scales about (default: centre of the objects)"),
+    },
+    (args) => run(hub, "transform_objects", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "apply_material_preset",
+    "Apply a named material look to one or more objects in a single call (one undo step): " +
+      "plastic, rubber, wood, skin, ceramic, matte_paint, chrome, steel, gold or copper. " +
+      "Each preset sets colour, roughness and metallic; pass color to keep the finish but change the colour " +
+      "(e.g. red plastic). Prefer this over guessing roughness/metallic per object.",
+    {
+      ids: z.array(id).min(1).max(50),
+      preset: z.enum(["plastic", "rubber", "wood", "skin", "ceramic", "matte_paint", "chrome", "steel", "gold", "copper"]),
+      color: hexColor.optional().describe("Overrides the preset colour, keeping its roughness and metallic"),
+    },
+    (args) => run(hub, "apply_material_preset", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
+    "set_lighting",
+    "Change the editor lighting before a screenshot: sun_intensity and ambient_intensity are multipliers of the " +
+      "default look (1 = default, 0 = off, up to 3); sun_direction is the direction the sunlight travels " +
+      "(default about [-0.36, -0.8, -0.48], so point it downwards); shadows toggles the soft shadows. " +
+      "Only the given fields change. Lighting is view state like the camera, so it is not undoable and is not saved in the project. " +
+      "inspect_scene reports the current lighting.",
+    {
+      sun_intensity: z.number().min(0).max(3).optional(),
+      sun_direction: vec(z.number().min(-10).max(10)).optional().describe("Direction the sunlight travels [x, y, z], normalised by the app"),
+      ambient_intensity: z.number().min(0).max(3).optional(),
+      shadows: z.boolean().optional(),
+    },
+    (args) => run(hub, "set_lighting", args, READ_TIMEOUT_MS),
+  );
+
+  server.tool(
     "rename_object",
     "Rename an object.",
     { id, name: z.string().min(1).max(100) },

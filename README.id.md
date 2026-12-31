@@ -43,8 +43,8 @@ Model Context Protocol (MCP) dan membuat model bersamamu, sementara kamu menonto
 **Aero (lapisan render, di atas Filament)**
 - Pencahayaan langit prosedural dan pantulan, bayangan lembut, grid lantai, garis tepi seleksi, screenshot untuk AI.
 
-**AI lewat MCP (30 tool)**
-- Tool: `create_object`, `create_objects`, `transform_object`, `set_material`, `rename_object`, `set_visibility`, `duplicate_object`, `delete_object` (bertanya dulu), `select_object`, `set_camera`, `frame_all`, `inspect_scene`, `screenshot`, `export_scene`, `undo`, `redo`, `get_guide`, dan tool DraMesh: `create_mesh`, `update_mesh`, `get_mesh`, `create_lathe`, `create_extrude`, `join_objects`, `mirror_object`, `convert_to_mesh`, `subdivide_mesh`, `smooth_mesh`, `bevel_mesh`, `array_object`, `deform_mesh`.
+**AI lewat MCP (33 tool)**
+- Tool: `create_object`, `create_objects`, `transform_object`, `transform_objects`, `set_material`, `apply_material_preset`, `set_lighting`, `rename_object`, `set_visibility`, `duplicate_object`, `delete_object` (bertanya dulu), `select_object`, `set_camera`, `frame_all`, `inspect_scene`, `screenshot`, `export_scene`, `undo`, `redo`, `get_guide`, dan tool DraMesh: `create_mesh`, `update_mesh`, `get_mesh`, `create_lathe`, `create_extrude`, `join_objects`, `mirror_object`, `convert_to_mesh`, `subdivide_mesh`, `smooth_mesh`, `bevel_mesh`, `array_object`, `deform_mesh`.
 - AI hanya mendapat daftar tetap itu. Ia tidak bisa membaca file perangkat atau menjalankan perintah. Semua perintah divalidasi, menghapus selalu bertanya dulu, dan setiap perubahan bisa di-undo.
 - Panduan bawaan untuk AI (`get_guide`): koordinat, alur kerja, dan tips DraMesh.
 - Masuk dengan Google (opsional): tiap akun punya koneksi pribadi sendiri. Servernya dapat berjalan di free plan Cloudflare Workers, sesuai batas plan tersebut. Server hosted juga punya landing page kecil di root yang menjelaskan cara menyambungkan AI.

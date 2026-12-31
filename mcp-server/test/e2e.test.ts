@@ -69,9 +69,9 @@ test("lists exactly the allow-listed tools", async () => {
   const c = await client();
   const names = (await c.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
-    "array_object", "bevel_mesh", "convert_to_mesh", "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "deform_mesh", "delete_object", "duplicate_object", "export_scene",
+    "apply_material_preset", "array_object", "bevel_mesh", "convert_to_mesh", "create_extrude", "create_lathe", "create_mesh", "create_object", "create_objects", "deform_mesh", "delete_object", "duplicate_object", "export_scene",
     "frame_all", "get_guide", "get_mesh", "inspect_scene", "join_objects", "mirror_object", "redo", "rename_object",
-    "screenshot", "select_object", "set_camera", "set_material", "set_visibility", "smooth_mesh", "subdivide_mesh", "transform_object", "undo", "update_mesh",
+    "screenshot", "select_object", "set_camera", "set_lighting", "set_material", "set_visibility", "smooth_mesh", "subdivide_mesh", "transform_object", "transform_objects", "undo", "update_mesh",
   ]);
   await c.close();
 });
@@ -207,6 +207,7 @@ test("the guide is served as a tool, a prompt and server instructions", async ()
   const r: any = await c.callTool({ name: "get_guide", arguments: {} });
   const text: string = r.content[0].text;
   assert.ok(text.includes("DraMesh 1.0") && text.includes("Y is up"));
+  for (const name of ["transform_objects", "apply_material_preset", "set_lighting"]) assert.ok(text.includes(name), name);
   assert.ok((c.getInstructions() ?? "").includes("Blendra guide"));
   const prompts = (await c.listPrompts()).prompts.map((p) => p.name);
   assert.deepEqual(prompts, ["blendra_guide"]);
@@ -253,5 +254,36 @@ test("array and deform tools forward valid input and reject invalid input", asyn
     assert.ok(failed, name + JSON.stringify(args));
   }
   assert.equal(seen.length, 2);
+  await c.close(); ws.close();
+});
+
+test("batch, preset and lighting tools forward valid input and reject invalid input", async () => {
+  const seen: any[] = [];
+  const ws = await fakeDevice((tool, args) => { seen.push({ tool, args }); return { ok: true, result: { count: 2 } }; });
+  const c = await client();
+  await c.callTool({ name: "transform_objects", arguments: { ids: [1, 2], offset: [0, 1, 0], rotation: [0, 90, 0] } });
+  await c.callTool({ name: "apply_material_preset", arguments: { ids: [1, 2], preset: "gold" } });
+  await c.callTool({ name: "apply_material_preset", arguments: { ids: [3], preset: "plastic", color: "#FF0000" } });
+  await c.callTool({ name: "set_lighting", arguments: { sun_intensity: 1.5, shadows: false } });
+  assert.deepEqual(seen.map((x) => x.tool), ["transform_objects", "apply_material_preset", "apply_material_preset", "set_lighting"]);
+  assert.deepEqual(seen[0].args, { ids: [1, 2], offset: [0, 1, 0], rotation: [0, 90, 0] });
+  const rejected = [
+    ["transform_objects", { ids: [], offset: [0, 1, 0] }],
+    ["transform_objects", { ids: [1], scale_factor: 0 }],
+    ["transform_objects", { ids: [1], rotation: [0, 400, 0] }],
+    ["transform_objects", { ids: [0], offset: [0, 1, 0] }],
+    ["apply_material_preset", { ids: [1], preset: "glass" }],
+    ["apply_material_preset", { ids: [1], preset: "gold", color: "red" }],
+    ["set_lighting", { sun_intensity: 4 }],
+    ["set_lighting", { ambient_intensity: -0.5 }],
+    ["set_lighting", { sun_direction: [0, 0] }],
+    ["set_lighting", { shadows: "off" }],
+  ] as const;
+  for (const [name, args] of rejected) {
+    let failed = false;
+    try { const r: any = await c.callTool({ name, arguments: args as any }); failed = r.isError === true; } catch { failed = true; }
+    assert.ok(failed, name + JSON.stringify(args));
+  }
+  assert.equal(seen.length, 4);
   await c.close(); ws.close();
 });

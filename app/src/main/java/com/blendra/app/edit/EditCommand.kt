@@ -88,3 +88,9 @@ class MeshChange(
         ops.select(id)
     }
 }
+
+/** Several changes made as one logical edit (e.g. an MCP batch transform): one undo step for all of them. */
+class BatchChange(private val changes: List<EditCommand>) : EditCommand {
+    override fun undo(ops: EditOps) = changes.asReversed().forEach { it.undo(ops) }
+    override fun redo(ops: EditOps) = changes.forEach { it.redo(ops) }
+}

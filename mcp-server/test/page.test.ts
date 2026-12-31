@@ -9,7 +9,7 @@ test("the landing page explains Blendra and how to connect", async () => {
   const html = await res.text();
   assert.ok(html.includes("3D modeling on your phone"));
   assert.ok(html.includes("https://blendra.example/mcp"));
-  assert.ok(html.includes("30 safe AI tools"));
+  assert.ok(html.includes("33 safe AI tools"));
   assert.ok(html.includes('href="https://github.com/BigDreamSmallDih/Blendra"'));
 });
 

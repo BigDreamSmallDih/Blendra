@@ -1,5 +1,6 @@
 package com.blendra.app.mcp
 
+import com.blendra.app.render.LightingSettings
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
 import com.blendra.app.scene.SceneObject
@@ -40,6 +41,20 @@ class TestScene : SceneControl {
     }
     override fun setTransform(id: Int, transform: Transform) = update(id) { it.copy(transform = transform) }
     override fun setMaterial(id: Int, material: ObjectMaterial) = update(id) { it.copy(material = material) }
+    var transformBatches = 0
+    var materialBatches = 0
+    override fun applyTransforms(changes: List<Pair<Int, Transform>>): Boolean {
+        if (changes.any { (id, _) -> list.none { it.id == id } }) return false
+        transformBatches++
+        return changes.all { (id, t) -> setTransform(id, t) }
+    }
+    override fun applyMaterials(changes: List<Pair<Int, ObjectMaterial>>): Boolean {
+        if (changes.any { (id, _) -> list.none { it.id == id } }) return false
+        materialBatches++
+        return changes.all { (id, m) -> setMaterial(id, m) }
+    }
+    override var lighting: LightingSettings = LightingSettings.DEFAULT
+    override fun setLighting(settings: LightingSettings): Boolean { lighting = settings; return true }
     override fun rename(id: Int, name: String) = update(id) { it.copy(name = name) }
     override fun setVisible(id: Int, visible: Boolean) = update(id) { it.copy(visible = visible) }
     override fun duplicate(id: Int): SceneObject? {

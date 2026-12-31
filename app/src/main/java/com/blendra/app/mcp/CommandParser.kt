@@ -1,5 +1,6 @@
 package com.blendra.app.mcp
 
+import com.blendra.app.render.LightingSettings
 import com.blendra.app.scene.CustomMesh
 import com.blendra.app.scene.ObjectKind
 import com.blendra.app.scene.ObjectMaterial
@@ -70,6 +71,45 @@ object CommandParser {
                 if (p.isEmpty) throw Bad("set_material needs color, roughness or metallic")
                 Command.SetMaterial(id(args), p)
             }
+            "transform_objects" -> {
+                only(args, "ids", "offset", "rotation", "scale_factor", "pivot")
+                val c = Command.TransformObjects(
+                    ids = ids(args, min = 1),
+                    offset = vec(args, "offset", -2 * TransformEditor.MAX_POSITION, 2 * TransformEditor.MAX_POSITION),
+                    rotationDegrees = vec(args, "rotation", -360f, 360f),
+                    scaleFactor = number(args, "scale_factor", 0.01f, 100f),
+                    pivot = vec(args, "pivot", -TransformEditor.MAX_POSITION, TransformEditor.MAX_POSITION),
+                )
+                if (c.offset == null && c.rotationDegrees == null && c.scaleFactor == null) {
+                    throw Bad("transform_objects needs offset, rotation or scale_factor")
+                }
+                c
+            }
+            "apply_material_preset" -> {
+                only(args, "ids", "preset", "color")
+                val preset = args["preset"] as? String ?: throw Bad("preset must be one of: ${MaterialPresets.names.joinToString(", ")}")
+                if (preset !in MaterialPresets.all) throw Bad("preset must be one of: ${MaterialPresets.names.joinToString(", ")}")
+                Command.ApplyMaterialPreset(ids(args, min = 1), preset, patch(args).color)
+            }
+            "set_lighting" -> {
+                only(args, "sun_intensity", "sun_direction", "ambient_intensity", "shadows")
+                val shadows = if (!args.containsKey("shadows") || args["shadows"] == null) null
+                    else args["shadows"] as? Boolean ?: throw Bad("shadows must be true or false")
+                val c = Command.SetLighting(
+                    sunIntensity = number(args, "sun_intensity", 0f, LightingSettings.MAX_INTENSITY),
+                    sunDirection = vec(args, "sun_direction", -10f, 10f)?.let { d ->
+                        val len = kotlin.math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z)
+                        if (len < 1e-6f) throw Bad("sun_direction must not be [0, 0, 0]")
+                        Vec3(d.x / len, d.y / len, d.z / len)
+                    },
+                    ambientIntensity = number(args, "ambient_intensity", 0f, LightingSettings.MAX_INTENSITY),
+                    shadows = shadows,
+                )
+                if (c.sunIntensity == null && c.sunDirection == null && c.ambientIntensity == null && c.shadows == null) {
+                    throw Bad("set_lighting needs sun_intensity, sun_direction, ambient_intensity or shadows")
+                }
+                c
+            }
             "rename_object" -> {
                 only(args, "id", "name")
                 Command.RenameObject(id(args), name(args["name"]) ?: throw Bad("name is required"))
@@ -128,11 +168,7 @@ object CommandParser {
             }
             "join_objects" -> {
                 only(args, "ids", "name", "hide_sources")
-                val raw = args["ids"] as? List<*> ?: throw Bad("ids must be a list of object ids")
-                if (raw.size < 2 || raw.size > CommandLimits.MAX_BATCH) throw Bad("ids needs 2 to ${CommandLimits.MAX_BATCH} objects")
-                val ids = raw.map { id(mapOf("id" to it)) }
-                if (ids.toSet().size != ids.size) throw Bad("ids must not repeat")
-                Command.JoinObjects(ids, name(args["name"]), flag(args, "hide_sources", true))
+                Command.JoinObjects(ids(args, min = 2), name(args["name"]), flag(args, "hide_sources", true))
             }
             "mirror_object" -> {
                 only(args, "id", "axis", "about", "join", "name")
@@ -242,7 +278,9 @@ object CommandParser {
     private const val MAX_PROFILE_POINTS = 64
 
     private fun pair(v: Any?, label: String, min: Float, max: Float): Float {
-        val f = (v as? Double ?: throw Bad("$label must be a number")).toFloat()
+        val d = v as? Double ?: throw Bad("$label must be a number")
+        if (!d.isFinite()) throw Bad("$label must be a finite number")
+        val f = d.toFloat()
         if (f < min || f > max) throw Bad("$label is out of range ($min to $max)")
         return f
     }
@@ -310,6 +348,7 @@ object CommandParser {
     private fun number(args: Map<*, *>, key: String, min: Float, max: Float, required: Boolean = false): Float? {
         val raw = args[key] ?: return if (required) throw Bad("$key is required") else null
         val d = raw as? Double ?: throw Bad("$key must be a number")
+        if (!d.isFinite()) throw Bad("$key must be a finite number")
         val f = d.toFloat()
         if (f < min || f > max) throw Bad("$key must be between $min and $max")
         return f
@@ -318,6 +357,15 @@ object CommandParser {
     private fun flag(args: Map<*, *>, key: String, default: Boolean): Boolean {
         if (!args.containsKey(key) || args[key] == null) return default
         return args[key] as? Boolean ?: throw Bad("$key must be true or false")
+    }
+
+    /** A list of distinct object ids, [min] to [CommandLimits.MAX_BATCH] of them. */
+    private fun ids(args: Map<*, *>, min: Int): List<Int> {
+        val raw = args["ids"] as? List<*> ?: throw Bad("ids must be a list of object ids")
+        if (raw.size < min || raw.size > CommandLimits.MAX_BATCH) throw Bad("ids needs $min to ${CommandLimits.MAX_BATCH} objects")
+        val ids = raw.map { id(mapOf("id" to it)) }
+        if (ids.toSet().size != ids.size) throw Bad("ids must not repeat")
+        return ids
     }
 
     private fun id(args: Map<*, *>, key: String = "id"): Int {
@@ -332,6 +380,7 @@ object CommandParser {
         if (l.size != 3) throw Bad("$key must be [x, y, z]")
         val n = l.map {
             val d = it as? Double ?: throw Bad("$key must contain numbers")
+            if (!d.isFinite()) throw Bad("$key must contain finite numbers")
             val f = d.toFloat()
             if (f < min || f > max) throw Bad("$key is out of range ($min to $max)")
             d.toFloat()
